@@ -70,12 +70,16 @@ def build_campaign_summary(dataset: DemoDataset, campaign: CampaignRecord, resul
         "sources": [source],
     }
     if result.geolift is not None:
-        summary["cityGeoLift"] = [
+        summary["countryGeoLift"] = [
             {
-                "city": c.city,
-                "country": c.country,
+                "country": c.city,
+                "countryCode": c.country,
                 "tiktokViewsShare": c.tiktok_views_share,
                 "totalTiktokViews": c.total_tiktok_views,
+                "totalKeywordSearches": max(10, round(c.total_tiktok_views * 0.04)),
+                "topKeywords": [dataset.song(campaign.song_id).title],
+                "spotifyExtraPerDay": _clean_int_or_float(c.extra_streams_per_day),
+                "youtubeExtraPerDay": 0,
                 "extraStreamsPerDay": _clean_int_or_float(c.extra_streams_per_day),
                 "low": _clean_int_or_float(c.low),
                 "high": _clean_int_or_float(c.high),

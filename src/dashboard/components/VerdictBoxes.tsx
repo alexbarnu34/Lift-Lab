@@ -80,7 +80,7 @@ export function VerdictBoxes({ verdict, onReply, geo = null, onSeeCities }: Verd
     .slice()
     .sort((a, b) => b.viewsShareOfCampaign - a.viewsShareOfCampaign)
     .slice(0, 3);
-  const convertingCities = geo ? geo.cities.filter((c) => c.isConverting).length : 0;
+  const convertingCountries = geo ? geo.countries.filter((c) => c.isConverting).length : 0;
 
   const quotes = {
     social: `Social size: ${verdict.socialSize}`,
@@ -145,8 +145,8 @@ export function VerdictBoxes({ verdict, onReply, geo = null, onSeeCities }: Verd
           )}
           {geo && (
             <p className="box__confidence">
-              <b><span className="num">{convertingCities} of {geo.cities.length}</span> cities converted</b>
-              <span className="muted"> · from the City Geo-Lift model</span>
+              <b><span className="num">{convertingCountries} of {geo.countries.length}</span> countries converted</b>
+              <span className="muted"> · from the Country Geo-Lift model</span>
             </p>
           )}
         </article>

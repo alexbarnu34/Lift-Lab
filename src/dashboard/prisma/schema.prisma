@@ -97,42 +97,42 @@ model LabelUser {
 }
 
 model Song {
-  id               String            @id @default(cuid())
+  id               String             @id @default(cuid())
   title            String
   artist           String
-  spotifyId        String?           @map("spotify_id")
-  chartexSoundId   String?           @map("chartex_sound_id")
+  spotifyId        String?            @map("spotify_id")
+  chartexSoundId   String?            @map("chartex_sound_id")
   campaigns        Campaign[]
   controlFor       ControlSong[]
   dailyStreams     DailyStream[]
   dailySoundUsages DailySoundUsage[]
+  countryDaily     SongCountryDaily[]
+  keywords         SongKeyword[]
 
   @@map("song")
 }
 
 model Campaign {
-  id            String               @id @default(cuid())
-  ownerId       String               @map("owner_id")
-  owner         LabelUser            @relation(fields: [ownerId], references: [id])
-  songId        String               @map("song_id")
-  song          Song                 @relation(fields: [songId], references: [id])
-  title         String
-  hashtag       String               @unique
-  start         DateTime             @db.Date
-  durationDays  Int                  @map("duration_days")
-  isSeeded      Boolean              @default(false) @map("is_seeded")
-  createdAt     DateTime             @default(now()) @map("created_at")
-  targets       CampaignTarget[]
-  influencers   CampaignInfluencer[]
-  videos        Video[]
-  controlSongs  ControlSong[]
-  waves         Wave[]
-  liftEstimates     LiftEstimate[]
-  verdicts          Verdict[]
-  chatThreads       ChatThread[]
-  cityDailyMetrics  CityDailyMetric[]
-  cityLiftEstimates CityLiftEstimate[]
-  influencerLiftShares InfluencerLiftShare[]
+  id                   String                @id @default(cuid())
+  ownerId              String                @map("owner_id")
+  owner                LabelUser             @relation(fields: [ownerId], references: [id])
+  songId               String                @map("song_id")
+  song                 Song                  @relation(fields: [songId], references: [id])
+  title                String
+  hashtag              String                @unique
+  start                DateTime              @db.Date
+  durationDays         Int                   @map("duration_days")
+  isSeeded             Boolean               @default(false) @map("is_seeded")
+  createdAt            DateTime              @default(now()) @map("created_at")
+  targets              CampaignTarget[]
+  influencers          CampaignInfluencer[]
+  videos               Video[]
+  controlSongs         ControlSong[]
+  waves                Wave[]
+  liftEstimates        LiftEstimate[]
+  verdicts             Verdict[]
+  chatThreads          ChatThread[]
+  countryLiftEstimates CountryLiftEstimate[]
 
   @@map("campaign")
 }
@@ -159,7 +159,6 @@ model Influencer {
   displayName  String?              @map("display_name") /// only with consent
   campaigns    CampaignInfluencer[]
   videos       Video[]
-  liftShares   InfluencerLiftShare[]
 
   @@map("influencer")
 }
@@ -193,7 +192,6 @@ model Video {
   source        DataSource
   snapshots     VideoSnapshot[]
   anomalies     Anomaly[]
-  cityViews     VideoCityDailyView[]
 
   @@map("video")
 }
@@ -347,88 +345,63 @@ model ChatMessage {
   @@map("chat_message")
 }
 
-// ---------- city geo-lift ML (daily City x Day panel, MVP-16) ----------
+// ---------- 1-year collected multi-country song history & keywords + country ML lift ----------
 
-/// Daily city-level Spotify streams paired with daily TikTok location share & views, plus ML counterfactual.
-model CityDailyMetric {
-  campaignId            String     @map("campaign_id")
-  campaign              Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  city                  String
-  country               String
-  date                  DateTime   @db.Date
-  tiktokViewsShare      Float      @map("tiktok_views_share")
-  tiktokViews           Int        @map("tiktok_views")
-  spotifyStreams        Int        @map("spotify_streams")
-  counterfactualStreams Float      @map("counterfactual_streams")
-  predictedExtraStreams Float      @map("predicted_extra_streams")
-  isAnomaly             Boolean    @default(false) @map("is_anomaly")
-  source                DataSource
+/// Historical daily Top 200 Spotify & Top 100 YouTube per song and country (shared song_id across all countries).
+model SongCountryDaily {
+  songId         String     @map("song_id")
+  song           Song       @relation(fields: [songId], references: [id], onDelete: Cascade)
+  countryCode    String     @map("country_code")
+  date           DateTime   @db.Date
+  spotifyStreams Int?       @map("spotify_streams")
+  spotifyRank    Int?       @map("spotify_rank")
+  youtubeViews   Int?       @map("youtube_views")
+  youtubeRank    Int?       @map("youtube_rank")
+  source         DataSource
 
-  @@id([campaignId, city, date])
-  @@index([campaignId, date])
-  @@map("city_daily_metric")
+  @@id([songId, countryCode, date])
+  @@index([countryCode, date])
+  @@map("song_country_daily")
 }
 
-/// Per-city ML Geo-Lift summary over the campaign window (Gradient Boosting Double-ML + bootstrap range).
-model CityLiftEstimate {
-  id                 String     @id @default(cuid())
-  campaignId         String     @map("campaign_id")
-  campaign           Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  city               String
-  country            String
-  tiktokViewsShare   Float      @map("tiktok_views_share")
-  totalTiktokViews   Int        @map("total_tiktok_views")
-  extraStreamsPerDay Float      @map("extra_streams_per_day")
-  low                Float
-  high               Float
-  liftPercent        Float      @map("lift_percent")
-  isConverting       Boolean    @map("is_converting")
-  anomalyDays        Int        @default(0) @map("anomaly_days")
-  method             String
-  source             DataSource
-  computedAt         DateTime   @default(now()) @map("computed_at")
+/// Real YouTube Search / Autocomplete keywords associated with a song in a given country.
+model SongKeyword {
+  id          String     @id @default(cuid())
+  songId      String     @map("song_id")
+  song        Song       @relation(fields: [songId], references: [id], onDelete: Cascade)
+  countryCode String     @map("country_code")
+  keyword     String
+  rank        Int
+  source      DataSource
 
-  @@unique([campaignId, city])
-  @@map("city_lift_estimate")
+  @@unique([songId, countryCode, keyword])
+  @@index([songId])
+  @@map("song_keyword")
 }
 
-// ---------- influencer attribution across cities (MVP-17) ----------
-
-/// Daily views of one campaign video from one city (the creator's video audience by location).
-/// Demo rows are simulated through VideoCityViewsSource; the production feed is not confirmed yet.
-model VideoCityDailyView {
-  videoId String     @map("video_id")
-  video   Video      @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  city    String
-  country String
-  date    DateTime   @db.Date
-  views   Int
-  source  DataSource
-
-  @@id([videoId, city, date])
-  @@map("video_city_daily_view")
-}
-
-/// How much of the campaign's city lift one influencer's city reach explains (cross-city attribution).
-/// A share of the lift with a range, never a stream count per clip or per person.
-model InfluencerLiftShare {
+/// Per-country ML Geo-Lift summary when a campaign runs on a song (evaluated in cloud or Python).
+model CountryLiftEstimate {
   id                   String     @id @default(cuid())
   campaignId           String     @map("campaign_id")
   campaign             Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  influencerId         String     @map("influencer_id")
-  influencer           Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
-  liftShare            Float      @map("lift_share") /// 0..1 of the explained city lift
+  country              String
+  countryCode          String     @map("country_code")
+  tiktokViewsShare     Float      @map("tiktok_views_share")
+  totalTiktokViews     Int        @map("total_tiktok_views")
+  totalKeywordSearches Int        @map("total_keyword_searches")
+  topKeywords          String     @map("top_keywords")
+  spotifyExtraPerDay   Float      @map("spotify_extra_per_day")
+  youtubeExtraPerDay   Float      @map("youtube_extra_per_day")
+  extraStreamsPerDay   Float      @map("extra_streams_per_day")
   low                  Float
   high                 Float
-  leadProbability      Float      @default(0) @map("lead_probability") /// 0..1 of resamples where they explain the most
-  confidence           Float      @default(0) /// 0..1 of resamples that give them the same role (led / helped / little)
-  cityLiftExplained    Float      @default(0) @map("city_lift_explained") /// R^2 across cities, same for the whole campaign
-  convertingViewsShare Float      @map("converting_views_share") /// 0..1 of their views seen in converting cities
-  totalViews           Int        @map("total_views")
+  liftPercent          Float      @map("lift_percent")
+  isConverting         Boolean    @map("is_converting")
+  anomalyDays          Int        @default(0) @map("anomaly_days")
   method               String
   source               DataSource
   computedAt           DateTime   @default(now()) @map("computed_at")
 
-  @@unique([campaignId, influencerId])
-  @@map("influencer_lift_share")
+  @@unique([campaignId, countryCode])
+  @@map("country_lift_estimate")
 }

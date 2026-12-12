@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CityDailyPoint, CityLiftSummary } from "@/lib/contracts";
+import type { CountryDailyPoint, CountryLiftSummary } from "@/lib/contracts";
 import { AttributionPanel } from "./AttributionPanel";
 import { GeoSkeleton } from "./Skeletons";
 import { SourceTag } from "./SourceTag";
@@ -13,23 +13,23 @@ const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumFracti
 const plain = (value: number) => (Math.round(value) < 0 ? formatSigned(value) : formatInteger(value));
 const signedPercent = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}%`;
 
-/** City Geo-Lift (MVP-16): which cities turned TikTok views into streams. Hidden when the campaign has no city data. */
+/** Country Geo-Lift: which countries turned TikTok views into streams. Hidden when the campaign has no country data. */
 export function GeoLiftSection({ state, onRetry }: { state: GeoLiftState; onRetry: () => void }) {
   const [picked, setPicked] = useState<string | null>(null);
 
   if (state.kind === "hidden") return null;
   // The first (best converting) city until the reader picks another.
-  const selected = state.kind === "ready" ? (picked ?? state.geo.cities[0]?.city ?? null) : null;
+  const selected = state.kind === "ready" ? (picked ?? state.geo.countries[0]?.countryCode ?? null) : null;
   const setSelected = setPicked;
 
   return (
     <section className="section" aria-labelledby="geo-heading">
       <div className="section__head">
-        <h2 id="geo-heading">City Geo-Lift</h2>
+        <h2 id="geo-heading">Country Geo-Lift</h2>
         {state.kind === "ready" && (
           <p className="section__meta">
-            Extra streams per city, from a model trained on {formatInteger(state.geo.totalPanelObservations)} city-days{" "}
-            <SourceTag source={state.geo.cities[0].source} />
+            Extra streams per country, from a model trained on {formatInteger(state.geo.totalPanelObservations)} chart days{" "}
+            <SourceTag source={state.geo.countries[0].source} />
           </p>
         )}
       </div>
@@ -38,7 +38,7 @@ export function GeoLiftSection({ state, onRetry }: { state: GeoLiftState; onRetr
 
       {state.kind === "error" && (
         <div className="card geo-error">
-          <p>The city data could not load.</p>
+          <p>The country data could not load.</p>
           <button className="btn btn--secondary btn--small" type="button" onClick={onRetry}>Try again</button>
         </div>
       )}
@@ -46,10 +46,10 @@ export function GeoLiftSection({ state, onRetry }: { state: GeoLiftState; onRetr
       {state.kind === "ready" && selected && (
         <>
           <div className="geo">
-            <CityTable cities={state.geo.cities} selected={selected} onSelect={setSelected} />
-            <CityChart
-              city={state.geo.cities.find((row) => row.city === selected)!}
-              days={state.geo.dailyByCity[selected] ?? []}
+            <CountryTable countries={state.geo.countries} selected={selected} onSelect={setSelected} />
+            <CountryChart
+              country={state.geo.countries.find((row) => row.countryCode === selected)!}
+              days={state.geo.dailyByCountry[selected] ?? []}
               campaignStart={state.geo.campaignStart}
             />
             {state.geo.attribution && <AttributionPanel attribution={state.geo.attribution} />}
@@ -60,17 +60,17 @@ export function GeoLiftSection({ state, onRetry }: { state: GeoLiftState; onRetr
   );
 }
 
-// The five cities with the most extra streams; the rest one click away, so a flat city is never hidden for good.
-const FIRST_CITIES = 5;
+// The five countries with the most extra streams; the rest one click away, so a flat country is never hidden for good.
+const FIRST_COUNTRIES = 5;
 
-function CityTable({ cities, selected, onSelect }: { cities: CityLiftSummary[]; selected: string; onSelect: (city: string) => void }) {
+function CountryTable({ countries, selected, onSelect }: { countries: CountryLiftSummary[]; selected: string; onSelect: (code: string) => void }) {
   const [showAll, setShowAll] = useState(false);
-  const maxShare = Math.max(...cities.map((row) => row.tiktokViewsShare));
-  const shown = showAll ? cities : cities.slice(0, FIRST_CITIES);
+  const maxShare = Math.max(...countries.map((row) => row.tiktokViewsShare));
+  const shown = showAll ? countries : countries.slice(0, FIRST_COUNTRIES);
   return (
     <div className="card geo-table">
       <div className="geo-row geo-row--head" aria-hidden="true">
-        <span>City</span>
+        <span>Country</span>
         <span>TikTok views</span>
         <span>Extra streams a day</span>
         <span className="geo-col--lift">Lift</span>
@@ -78,15 +78,15 @@ function CityTable({ cities, selected, onSelect }: { cities: CityLiftSummary[]; 
       </div>
       {shown.map((row) => (
         <button
-          key={row.city}
+          key={row.countryCode}
           type="button"
           className="geo-row"
-          aria-pressed={row.city === selected}
-          onClick={() => onSelect(row.city)}
+          aria-pressed={row.countryCode === selected}
+          onClick={() => onSelect(row.countryCode)}
         >
           <span className="geo-city">
-            <span className="geo-country" title={`Country: ${row.country}`}>{row.country}</span>
-            <span className="geo-city__name">{row.city}</span>
+            <span className="geo-country" title={row.country}>{row.countryCode}</span>
+            <span className="geo-city__name">{row.country}</span>
           </span>
           <span className="geo-share">
             <span className="num">{percent.format(row.tiktokViewsShare)}</span>
@@ -103,9 +103,9 @@ function CityTable({ cities, selected, onSelect }: { cities: CityLiftSummary[]; 
           </span>
         </button>
       ))}
-      {cities.length > FIRST_CITIES && (
+      {countries.length > FIRST_COUNTRIES && (
         <button type="button" className="geo-more" aria-expanded={showAll} onClick={() => setShowAll((all) => !all)}>
-          {showAll ? `Show the first ${FIRST_CITIES} cities` : `Show all ${cities.length} cities`}
+          {showAll ? `Show the first ${FIRST_COUNTRIES} countries` : `Show all ${countries.length} countries`}
         </button>
       )}
     </div>
@@ -141,13 +141,16 @@ const LINES_H = 220;
 const BARS_H = 72;
 const GAP = 28;
 
-function CityChart({ city, days, campaignStart }: { city: CityLiftSummary; days: CityDailyPoint[]; campaignStart: string }) {
+/** Real streams on a day: Spotify plus YouTube, each counted only when the chart has it (a missing day stays missing). */
+const realStreams = (day: CountryDailyPoint) => (day.spotifyStreams ?? 0) + (day.youtubeViews ?? 0);
+
+function CountryChart({ country, days, campaignStart }: { country: CountryLiftSummary; days: CountryDailyPoint[]; campaignStart: string }) {
   const { ref, width } = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
 
   const geometry = useMemo(() => {
     if (!days.length || width === 0) return null;
-    const values = days.flatMap((day) => [day.spotifyStreams, day.counterfactualStreams]);
+    const values = days.flatMap((day) => [realStreams(day), day.counterfactualStreams]);
     const yTicks = niceTicks(Math.min(...values), Math.max(...values), 4);
     const yMin = yTicks[0];
     const yMax = yTicks[yTicks.length - 1];
@@ -158,10 +161,10 @@ function CityChart({ city, days, campaignStart }: { city: CityLiftSummary; days:
     const y = (value: number) => 12 + (1 - (value - yMin) / (yMax - yMin)) * (LINES_H - 24);
     const barTop = LINES_H + GAP;
     const barH = (views: number) => (views / maxViews) * (BARS_H - 8);
-    const path = (pick: (day: CityDailyPoint) => number) =>
+    const path = (pick: (day: CountryDailyPoint) => number) =>
       days.map((day, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(pick(day)).toFixed(1)}`).join("");
     const startIndex = days.findIndex((day) => day.date >= campaignStart);
-    return { yTicks, y, x, step, barTop, barH, maxViews, startIndex, real: path((d) => d.spotifyStreams), without: path((d) => d.counterfactualStreams) };
+    return { yTicks, y, x, step, barTop, barH, maxViews, startIndex, real: path(realStreams), without: path((d) => d.counterfactualStreams) };
   }, [days, width, campaignStart]);
 
   const height = LINES_H + GAP + BARS_H + 24;
@@ -178,15 +181,15 @@ function CityChart({ city, days, campaignStart }: { city: CityLiftSummary; days:
     <div className="card geo-chart">
       <div className="geo-chart__head">
         <div>
-          <h3 className="geo-chart__city">{city.city}</h3>
+          <h3 className="geo-chart__city">{country.country}</h3>
           <p className="geo-chart__fig">
-            <span className="num">{formatSigned(city.extraStreamsPerDay)}</span> streams a day
-            <span className="muted"> · likely {plain(city.low)} to {plain(city.high)} · {signedPercent(city.liftPercent)}</span>{" "}
-            <SourceTag source={city.source} />
+            <span className="num">{formatSigned(country.extraStreamsPerDay)}</span> streams a day
+            <span className="muted"> · likely {plain(country.low)} to {plain(country.high)} · {signedPercent(country.liftPercent)}</span>{" "}
+            <SourceTag source={country.source} />
           </p>
         </div>
         <ul className="geo-legend" aria-label="Legend">
-          <li><i className="geo-key geo-key--real" />Spotify streams (real)</li>
+          <li><i className="geo-key geo-key--real" />Spotify + YouTube (real)</li>
           <li><i className="geo-key geo-key--without" />Without the campaign (ML)</li>
           <li><i className="geo-key geo-key--spike" />TikTok spike</li>
         </ul>
@@ -198,7 +201,7 @@ function CityChart({ city, days, campaignStart }: { city: CityLiftSummary; days:
             width={width}
             height={height}
             role="img"
-            aria-label={`${city.city}: daily Spotify streams against the model's estimate without the campaign, and daily TikTok views`}
+            aria-label={`${country.country}: daily Spotify and YouTube streams against the model's estimate without the campaign, and daily TikTok views`}
             onPointerMove={(event) => pointAt(event.clientX, event.currentTarget)}
             onPointerLeave={() => setHover(null)}
           >
@@ -219,7 +222,7 @@ function CityChart({ city, days, campaignStart }: { city: CityLiftSummary; days:
             <path className="geo-line geo-line--without" d={geometry.without} />
             <path className="geo-line geo-line--real" d={geometry.real} />
             {days.map((day, i) =>
-              day.isAnomaly ? <circle key={day.date} className="geo-spike" cx={geometry.x(i)} cy={geometry.y(day.spotifyStreams)} r={5} /> : null,
+              day.isAnomaly ? <circle key={day.date} className="geo-spike" cx={geometry.x(i)} cy={geometry.y(realStreams(day))} r={5} /> : null,
             )}
 
             <text className="geo-axis" x={PAD.left - 8} y={geometry.barTop + 8} textAnchor="end">{formatCompact(geometry.maxViews)}</text>
@@ -255,7 +258,8 @@ function CityChart({ city, days, campaignStart }: { city: CityLiftSummary; days:
             style={{ left: Math.min(Math.max(geometry.x(hover) - 100, 0), width - 200) }}
           >
             <b>{formatShortDate(active.date)}</b>
-            <span>Streams <span className="num">{formatInteger(active.spotifyStreams)}</span></span>
+            <span>Spotify <span className="num">{active.spotifyStreams == null ? "no chart" : formatInteger(active.spotifyStreams)}</span></span>
+            <span>YouTube <span className="num">{active.youtubeViews == null ? "no chart" : formatInteger(active.youtubeViews)}</span></span>
             <span>Without the campaign <span className="num">{formatInteger(Math.round(active.counterfactualStreams))}</span></span>
             <span>TikTok views <span className="num">{formatInteger(active.tiktokViews)}</span></span>
             {active.isAnomaly && <span className="geo-tip__spike">TikTok spike</span>}

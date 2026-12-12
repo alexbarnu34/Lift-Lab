@@ -11,7 +11,7 @@ import { stripSimulatedMarks } from "@/components/format";
 import { cachedDashboard, rememberDashboard } from "@/components/campaignCache";
 import { useGeoLift } from "@/components/useGeoLift";
 
-/** City Geo-Lift and creator attribution (MVP-16, MVP-17) on their own page, so the overview stays short. */
+/** Country Geo-Lift and creator attribution (MVP-16, MVP-17) on their own page, so the overview stays short. */
 export default function CampaignCitiesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [dashboard, setDashboard] = useState<CampaignDashboard | null>(() => cachedDashboard(id) ?? null);
@@ -52,8 +52,8 @@ export default function CampaignCitiesPage({ params }: { params: Promise<{ id: s
 
           {geoLift.state.kind === "hidden" ? (
             <div className="empty">
-              <h2>No city data for this campaign yet</h2>
-              <p>The city results show here once the analysis has run. <Link className="link" href={`/campaigns/${id}`}>Back to the overview</Link></p>
+              <h2>No country data for this campaign yet</h2>
+              <p>The country results show here once the analysis has run. <Link className="link" href={`/campaigns/${id}`}>Back to the overview</Link></p>
             </div>
           ) : (
             <GeoLiftSection key={id} state={geoLift.state} onRetry={geoLift.reload} />

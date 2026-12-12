@@ -20,8 +20,6 @@ Lift Lab tells a label marketer how much of the money spent on a TikTok campaign
 
 **City Geo-Lift ML (MVP-16, additive daily panel):** alongside the national campaign lift, a two-stage `scikit-learn` Gradient Boosting model (`analysis/geolift.py`, method `gbr_double_ml_city_panel`) runs on a daily `City × Day` panel (daily TikTok city view shares & counts paired with daily city Spotify streams across Romanian cities and EU diaspora hubs). It predicts daily counterfactual city streams, detects local daily city anomalies, and ranks cities by daily conversion (`extraStreamsPerDay`, 95% bootstrap `[low, high]`, `liftPercent`, `isConverting`). Demo data is simulated (`source = simulated`); in production, daily city streams come from Spotify for Artists / distributor trend feeds and city shares from TikTok Location Analytics.
 
-**Influencer attribution across cities (MVP-17, additive):** per-video daily city views (`VideoCityDailyView`, through the new `VideoCityViewsSource` port) are summed per influencer. `analysis/attribution.py` (method `lagged_view_share_city_day`) credits every City x Day's extra streams (real streams minus the Geo-Lift counterfactual) to the influencers in proportion to their views in that city over the 2 days before; a city that did not rise credits nobody (Timisoara: mostly Ana, rose; Constanta: mostly Bogdan, flat). Assumption: within one city and day, a view converts the same whoever posted it. Output per influencer: share of the city lift (0..1) with a range from a bootstrap over campaign days, `leadProbability` (the UI names a leader from 0.8, `lib/geolift.ts`), `confidence` (share of resamples giving them the same role: led / helped 10%+ / little; High from 0.8, Medium from 0.5), `cityLiftExplained` (R^2 of city-day lift on lagged views) and share of their views in converting cities. Conversion level (very high / high / medium / low / very low) comes from the share of the lift, one level lower when views were mostly wasted (`lib/domain/conversion.ts`). A share with a range, never a stream count per clip or per person. Only a simulated adapter exists (HACKATHON SHORTCUT): no confirmed official TikTok source of per-video audience cities yet. Demo: 5 simulated creators, each owning one telling city.
-
 **Demo data (MVP-14):** the demo reads a database seeded with **simulated data** generated through the ports (known planted lift, fixed random seed, `source = simulated`, labelled in the UI). Real fetchers are built behind the same ports; one real call live is optional.
 
 Out of the MVP: AI generation, creator library page, per-creator playlists, payments, other markets, live releases screen, posting clips for creators.
@@ -59,8 +57,6 @@ src/backend/lift_lab/tests/  (see src/backend/tests/)
 src/backend/lift_lab/analysis/geolift.py      City x Day Gradient Boosting Double-ML counterfactual & daily city lift
 src/dashboard/lib/geolift.ts                  Job 2: loads stored CityLiftEstimate + CityDailyMetric rows
 src/dashboard/app/api/campaigns/[id]/geolift  Job 2: GET endpoint returning daily & summary Geo-Lift ML view
-src/backend/lift_lab/analysis/attribution.py  City x Day influencer attribution (lagged-view credit + day bootstrap)
-src/dashboard/components/AttributionPanel.tsx Job 1: "Who drove the city lift" block in the Geo-Lift section
 src/backend/tests/           test_lift_recovery.py
 ```
 Work split and owners: https://claude.ai/artifact/4rnZDfCSa25AnaXwmsWFkR
@@ -83,13 +79,12 @@ Work split and owners: https://claude.ai/artifact/4rnZDfCSa25AnaXwmsWFkR
 - **DailyStream:** songId, date, streams, rank, source (Romania). Missing day = no row, never zero.
 - **DailySoundUsage:** songId, date, platform (tiktok | instagram), creates, views?, source
 - **ControlSong:** campaignId, songId, reason, isWeak
-- **LiftEstimate:** campaignId, extraStreamsPerDay, low, high, method, positiveShare? (share of bootstrap resamples with more streams = the verdict's confidence), computedAt
+- **LiftEstimate:** campaignId, extraStreamsPerDay, low, high, method, computedAt
 - **Verdict:** campaignId, liftEstimateId, kind (intermediate | final), situation (boost | stop_change | scale | cut), socialSize (box 1), reason (box 3), computedAt
 - **ChatThread:** campaignId, title, createdAt  ·  **ChatMessage:** threadId, role, content, quotedVerdictBox?, createdAt
-- **CityDailyMetric:** campaignId, city, country, date, tiktokViewsShare, tiktokViews, spotifyStreams, counterfactualStreams, predictedExtraStreams, isAnomaly, source
-- **CityLiftEstimate:** id, campaignId, city, country, tiktokViewsShare, totalTiktokViews, extraStreamsPerDay, low, high, liftPercent, isConverting, anomalyDays, method, source, computedAt
-- **VideoCityDailyView:** videoId, city, country, date, views, source  (per-video audience by city; simulated in the demo)
-- **InfluencerLiftShare:** id, campaignId, influencerId, liftShare, low, high, leadProbability, confidence, cityLiftExplained, convertingViewsShare, totalViews, method, source, computedAt
+- **SongCountryDaily:** songId, countryCode (RO | AT | DE | ES | IT | GB | FR | US | NL | BE | IE), date, spotifyStreams?, spotifyRank?, youtubeViews?, youtubeRank?, source (1-year real multi-country chart history, shared `songId` across countries)
+- **SongKeyword:** id, songId, countryCode, keyword, rank, source (real YouTube Search Autocomplete keywords per song)
+- **CountryLiftEstimate:** id, campaignId, country, countryCode, tiktokViewsShare, totalTiktokViews, totalKeywordSearches, topKeywords, spotifyExtraPerDay, youtubeExtraPerDay, extraStreamsPerDay, low, high, liftPercent, isConverting, anomalyDays, method, source, computedAt (evaluated in cloud via `src/dashboard/lib/ml/trained_chart_gbr.json` exported from Python `scikit-learn`)
 - `source` everywhere: kworb | chartex | tiktok | simulated
 
 ## Conventions (Clean Code)

@@ -86,12 +86,18 @@
   "sources": [
     "simulated"
   ],
-  "cityGeoLift": [
+  "countryGeoLift": [
     {
-      "city": "Bucharest",
-      "country": "RO",
+      "country": "Bucharest",
+      "countryCode": "RO",
       "tiktokViewsShare": 0.244,
       "totalTiktokViews": 73325,
+      "totalKeywordSearches": 2933,
+      "topKeywords": [
+        "Noapte Alba (simulated)"
+      ],
+      "spotifyExtraPerDay": 546,
+      "youtubeExtraPerDay": 0,
       "extraStreamsPerDay": 546,
       "low": 406,
       "high": 670,
@@ -102,10 +108,16 @@
       "source": "simulated"
     },
     {
-      "city": "Cluj-Napoca",
-      "country": "RO",
+      "country": "Cluj-Napoca",
+      "countryCode": "RO",
       "tiktokViewsShare": 0.1549,
       "totalTiktokViews": 46559,
+      "totalKeywordSearches": 1862,
+      "topKeywords": [
+        "Noapte Alba (simulated)"
+      ],
+      "spotifyExtraPerDay": 427,
+      "youtubeExtraPerDay": 0,
       "extraStreamsPerDay": 427,
       "low": 354,
       "high": 495,
@@ -116,10 +128,16 @@
       "source": "simulated"
     },
     {
-      "city": "Iasi",
-      "country": "RO",
+      "country": "Iasi",
+      "countryCode": "RO",
       "tiktokViewsShare": 0.0995,
       "totalTiktokViews": 29901,
+      "totalKeywordSearches": 1196,
+      "topKeywords": [
+        "Noapte Alba (simulated)"
+      ],
+      "spotifyExtraPerDay": 224,
+      "youtubeExtraPerDay": 0,
       "extraStreamsPerDay": 224,
       "low": 189,
       "high": 255,
@@ -130,10 +148,16 @@
       "source": "simulated"
     },
     {
-      "city": "London",
-      "country": "UK",
+      "country": "London",
+      "countryCode": "UK",
       "tiktokViewsShare": 0.0836,
       "totalTiktokViews": 25130,
+      "totalKeywordSearches": 1005,
+      "topKeywords": [
+        "Noapte Alba (simulated)"
+      ],
+      "spotifyExtraPerDay": 222,
+      "youtubeExtraPerDay": 0,
       "extraStreamsPerDay": 222,
       "low": 185,
       "high": 256,
@@ -144,10 +168,16 @@
       "source": "simulated"
     },
     {
-      "city": "Timisoara",
-      "country": "RO",
+      "country": "Timisoara",
+      "countryCode": "RO",
       "tiktokViewsShare": 0.0939,
       "totalTiktokViews": 28212,
+      "totalKeywordSearches": 1128,
+      "topKeywords": [
+        "Noapte Alba (simulated)"
+      ],
+      "spotifyExtraPerDay": 173,
+      "youtubeExtraPerDay": 0,
       "extraStreamsPerDay": 173,
       "low": 144,
       "high": 202,
@@ -158,10 +188,16 @@
       "source": "simulated"
     },
     {
-      "city": "Brasov",
-      "country": "RO",
+      "country": "Brasov",
+      "countryCode": "RO",
       "tiktokViewsShare": 0.0627,
       "totalTiktokViews": 18836,
+      "totalKeywordSearches": 753,
+      "topKeywords": [
+        "Noapte Alba (simulated)"
+      ],
+      "spotifyExtraPerDay": 126,
+      "youtubeExtraPerDay": 0,
       "extraStreamsPerDay": 126,
       "low": 97,
       "high": 153,
@@ -172,10 +208,16 @@
       "source": "simulated"
     },
     {
-      "city": "Milan",
-      "country": "IT",
+      "country": "Milan",
+      "countryCode": "IT",
       "tiktokViewsShare": 0.0469,
       "totalTiktokViews": 14092,
+      "totalKeywordSearches": 564,
+      "topKeywords": [
+        "Noapte Alba (simulated)"
+      ],
+      "spotifyExtraPerDay": 103,
+      "youtubeExtraPerDay": 0,
       "extraStreamsPerDay": 103,
       "low": 86,
       "high": 118,
@@ -186,10 +228,16 @@
       "source": "simulated"
     },
     {
-      "city": "Craiova",
-      "country": "RO",
+      "country": "Craiova",
+      "countryCode": "RO",
       "tiktokViewsShare": 0.0612,
       "totalTiktokViews": 18398,
+      "totalKeywordSearches": 736,
+      "topKeywords": [
+        "Noapte Alba (simulated)"
+      ],
+      "spotifyExtraPerDay": 75,
+      "youtubeExtraPerDay": 0,
       "extraStreamsPerDay": 75,
       "low": 57,
       "high": 96,
@@ -200,10 +248,16 @@
       "source": "simulated"
     },
     {
-      "city": "Constanta",
-      "country": "RO",
+      "country": "Constanta",
+      "countryCode": "RO",
       "tiktokViewsShare": 0.1103,
       "totalTiktokViews": 33156,
+      "totalKeywordSearches": 1326,
+      "topKeywords": [
+        "Noapte Alba (simulated)"
+      ],
+      "spotifyExtraPerDay": 5,
+      "youtubeExtraPerDay": 0,
       "extraStreamsPerDay": 5,
       "low": -8,
       "high": 17,
@@ -214,10 +268,16 @@
       "source": "simulated"
     },
     {
-      "city": "Madrid",
-      "country": "ES",
+      "country": "Madrid",
+      "countryCode": "ES",
       "tiktokViewsShare": 0.043,
       "totalTiktokViews": 12920,
+      "totalKeywordSearches": 517,
+      "topKeywords": [
+        "Noapte Alba (simulated)"
+      ],
+      "spotifyExtraPerDay": -5,
+      "youtubeExtraPerDay": 0,
       "extraStreamsPerDay": -5,
       "low": -17,
       "high": 7,

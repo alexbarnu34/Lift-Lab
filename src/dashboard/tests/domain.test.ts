@@ -19,12 +19,13 @@ test("time elapsed ratio is clamped to 0..1", () => {
 });
 
 import { buildNextEuroActions } from "../lib/domain/nextEuro";
-import type { CampaignAttributionView, CityLiftSummary, InfluencerAttribution } from "../lib/contracts";
+import type { CampaignAttributionView, CountryLiftSummary, InfluencerAttribution } from "../lib/contracts";
 
-function city(name: string, liftPercent: number, isConverting: boolean, share: number): CityLiftSummary {
+function country(name: string, liftPercent: number, isConverting: boolean, share: number): CountryLiftSummary {
   return {
-    city: name, country: "RO", tiktokViewsShare: share, totalTiktokViews: 0, extraStreamsPerDay: 0, low: 0, high: 0,
-    liftPercent, isConverting, anomalyDays: 0, method: "test", source: "simulated",
+    country: name, countryCode: name.slice(0, 2).toUpperCase(), tiktokViewsShare: share, totalTiktokViews: 0,
+    totalKeywordSearches: 0, topKeywords: [], spotifyExtraPerDay: 0, youtubeExtraPerDay: 0, extraStreamsPerDay: 0,
+    low: 0, high: 0, liftPercent, isConverting, anomalyDays: 0, method: "test", source: "simulated",
   };
 }
 
@@ -36,18 +37,18 @@ function person(name: string, conversion: InfluencerAttribution["conversion"], l
   };
 }
 
-const cities = [city("Cluj", 37.6, true, 0.18), city("Iasi", 25, true, 0.08), city("Brasov", 19, true, 0.06), city("Constanta", 0.6, false, 0.1), city("Madrid", -1, false, 0.04)];
+const cities = [country("Romania", 37.6, true, 0.18), country("Germany", 25, true, 0.08), country("Italy", 19, true, 0.06), country("Austria", 0.6, false, 0.1), country("Spain", -1, false, 0.04)];
 const attribution: CampaignAttributionView = {
   method: "test", cityLiftExplained: 0.8, leaderId: "Ana", leadThreshold: 0.8,
   influencers: [person("Ana", "very_high", 0.86), person("Daria", "high"), person("Emil", "low"), person("Florin", "very_low")],
 };
 
-test("next euro: a converting campaign invests in converters, targets the best cities, cuts empty reach", () => {
+test("next euro: a converting campaign invests in converters, targets the best countries, cuts empty reach", () => {
   const actions = buildNextEuroActions("scale", cities, attribution);
   assert.deepEqual(actions.map((a) => a.kind), ["invest", "target", "cut"]);
-  assert.match(actions[0].text, /Ana and Daria: Ana led the city lift \(86% confidence\)/);
-  assert.match(actions[1].text, /Cluj \(\+37\.6%\) and Iasi \(\+25\.0%\)/);
-  assert.match(actions[2].text, /Constanta and Madrid: 14% of the views, no extra streams, and of Florin/);
+  assert.match(actions[0].text, /Ana and Daria: Ana led the lift \(86% confidence\)/);
+  assert.match(actions[1].text, /Romania \(\+37\.6%\) and Germany \(\+25\.0%\)/);
+  assert.match(actions[2].text, /Austria and Spain: 14% of the views, no extra streams, and of Florin/);
 });
 
 test("next euro: a campaign without a clear rise holds the budget and invests in nobody", () => {

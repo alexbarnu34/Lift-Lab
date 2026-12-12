@@ -23,7 +23,7 @@ export function useGeoLift(campaignId: string): { state: GeoLiftState; reload: (
   const fromCache = (): GeoLiftState => {
     const geo = cachedGeoLift(campaignId);
     if (!geo) return { kind: "loading" };
-    return geo.cities.length ? { kind: "ready", geo } : { kind: "hidden" };
+    return geo.countries.length ? { kind: "ready", geo } : { kind: "hidden" };
   };
   const [state, setState] = useState<GeoLiftState>(fromCache);
 
@@ -34,7 +34,7 @@ export function useGeoLift(campaignId: string): { state: GeoLiftState; reload: (
       .then((found) => {
         const geo = stripSimulatedMarks(found);
         rememberGeoLift(campaignId, geo);
-        setState(geo.cities.length ? { kind: "ready", geo } : { kind: "hidden" });
+        setState(geo.countries.length ? { kind: "ready", geo } : { kind: "hidden" });
       })
       .catch((error) => {
         if (cachedGeoLift(campaignId)) return;

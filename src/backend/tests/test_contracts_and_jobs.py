@@ -31,7 +31,7 @@ def _assert_matches_campaign_summary_contract(summary: dict[str, Any]) -> None:
         "sources",
     }
     assert required_keys.issubset(summary.keys())
-    assert set(summary.keys()).issubset(required_keys | {"cityGeoLift"})
+    assert set(summary.keys()).issubset(required_keys | {"countryGeoLift"})
     campaign = summary["campaign"]
     assert set(campaign.keys()) == {"title", "song", "artist", "start", "durationDays", "timeElapsedRatio"}
     date.fromisoformat(campaign["start"])
@@ -63,14 +63,18 @@ def _assert_matches_campaign_summary_contract(summary: dict[str, Any]) -> None:
     assert set(summary["influencers"].keys()) == {"joined", "invited", "videos"}
     assert set(summary["sources"]).issubset(VALID_SOURCES)
 
-    if "cityGeoLift" in summary:
-        assert len(summary["cityGeoLift"]) == 10
-        for item in summary["cityGeoLift"]:
+    if "countryGeoLift" in summary:
+        assert len(summary["countryGeoLift"]) == 10
+        for item in summary["countryGeoLift"]:
             assert set(item.keys()) == {
-                "city",
                 "country",
+                "countryCode",
                 "tiktokViewsShare",
                 "totalTiktokViews",
+                "totalKeywordSearches",
+                "topKeywords",
+                "spotifyExtraPerDay",
+                "youtubeExtraPerDay",
                 "extraStreamsPerDay",
                 "low",
                 "high",

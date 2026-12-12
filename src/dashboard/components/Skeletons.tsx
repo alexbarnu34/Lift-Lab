@@ -46,10 +46,10 @@ export function ChartSkeleton() {
   );
 }
 
-/** Loading the city section: the table's first five rows and the daily chart. */
+/** Loading the country section: the table's first five rows and the daily chart. */
 export function GeoSkeleton() {
   return (
-    <div className="geo" aria-busy="true" aria-label="Loading the city data">
+    <div className="geo" aria-busy="true" aria-label="Loading the country data">
       <RowsSkeleton rows={5} />
       <ChartSkeleton />
     </div>

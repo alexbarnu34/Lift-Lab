@@ -2,11 +2,11 @@ import Link from "next/link";
 
 export type CampaignTab = "overview" | "cities" | "chats";
 
-/** The views of one campaign, kept apart so no page is crowded: overview, city and creator detail, saved chats. */
+/** The views of one campaign, kept apart so no page is crowded: overview, country and creator detail, saved chats. */
 export function CampaignTabs({ campaignId, current }: { campaignId: string; current: CampaignTab }) {
   const tabs = [
     { key: "overview", label: "Overview", href: `/campaigns/${campaignId}` },
-    { key: "cities", label: "Cities and creators", href: `/campaigns/${campaignId}/cities` },
+    { key: "cities", label: "Countries and creators", href: `/campaigns/${campaignId}/cities` },
     { key: "chats", label: "Chats", href: `/campaigns/${campaignId}/chats` },
   ] as const;
   return (

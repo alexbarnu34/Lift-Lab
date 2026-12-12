@@ -39,16 +39,16 @@ interface VerdictDetailsProps {
 /** Behind the verdict: where it converted, who drove it, and where the next euro goes. */
 export function VerdictDetails({ geo, situation, onReply, onSeeCities }: VerdictDetailsProps) {
   const [showMore, setShowMore] = useState(false);
-  const source = geo.cities[0]?.source ?? "simulated";
-  const best = geo.cities.filter((c) => c.isConverting).sort((a, b) => b.extraStreamsPerDay - a.extraStreamsPerDay).slice(0, TOP_CITIES);
-  const empty = geo.cities.filter((c) => !c.isConverting);
+  const source = geo.countries[0]?.source ?? "simulated";
+  const best = geo.countries.filter((c) => c.isConverting).sort((a, b) => b.extraStreamsPerDay - a.extraStreamsPerDay).slice(0, TOP_CITIES);
+  const empty = geo.countries.filter((c) => !c.isConverting);
   const attribution = geo.attribution;
   const leader = attribution?.influencers.find((i) => i.influencerId === attribution.leaderId);
   const front = attribution?.influencers[0];
-  const actions = buildNextEuroActions(situation, geo.cities, attribution);
+  const actions = buildNextEuroActions(situation, geo.countries, attribution);
 
   const quotes = {
-    cities: `Where it worked: ${best.map((c) => `${c.city} ${formatSigned(c.extraStreamsPerDay)} a day (${signedPercent(c.liftPercent)})`).join(", ")}; empty views in ${empty.map((c) => c.city).join(", ") || "no city"}.`,
+    cities: `Where it worked: ${best.map((c) => `${c.country} ${formatSigned(c.extraStreamsPerDay)} a day (${signedPercent(c.liftPercent)})`).join(", ")}; empty views in ${empty.map((c) => c.country).join(", ") || "no country"}.`,
     influencers: attribution
       ? `Who drove it: ${attribution.influencers.map((i) => `${i.name} ${percent(i.liftShare)} of the city lift (${CONVERSION_PILL[i.conversion].label.toLowerCase()} conversion)`).join(", ")}.`
       : "Who drove it: no influencer attribution yet.",
@@ -68,7 +68,7 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
             </li>
           ))}
         </ol>
-        <p className="box__note">Built from the stored verdict, city lift and influencer shares; nothing here is a new estimate.</p>
+        <p className="box__note">Built from the stored verdict, country lift and influencer shares; nothing here is a new estimate.</p>
       </article>
 
       <button
@@ -85,9 +85,9 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
           <p className="box__label">Where it worked<SourceTag source={source} /></p>
           <ul className="detail-rows">
             {best.map((c) => (
-              <li key={c.city}>
-                <span className="geo-country">{c.country}</span>
-                <span className="detail-rows__name">{c.city}</span>
+              <li key={c.countryCode}>
+                <span className="geo-country">{c.countryCode}</span>
+                <span className="detail-rows__name">{c.country}</span>
                 <span className="num">{formatSigned(c.extraStreamsPerDay)}/day</span>
                 <span className="num muted">{signedPercent(c.liftPercent)}</span>
               </li>
@@ -96,11 +96,11 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
           {empty.length > 0 && (
             <p className="box__note">
               <b className="detail__flag">Empty views:</b>{" "}
-              {empty.map((c) => `${c.city} (${percent(c.tiktokViewsShare)} of views)`).join(", ")}. Views there did not turn into streams.
+              {empty.map((c) => `${c.country} (${percent(c.tiktokViewsShare)} of views)`).join(", ")}. Views there did not turn into streams.
             </p>
           )}
           {onSeeCities && (
-            <button type="button" className="link detail__more" onClick={onSeeCities}>See the {geo.cities.length} cities and creators</button>
+            <button type="button" className="link detail__more" onClick={onSeeCities}>See the {geo.countries.length} countries and creators</button>
           )}
         </article>
 
