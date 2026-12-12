@@ -121,8 +121,8 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
         if (situation && views !== null) {
           await tx.verdict.create({ data: {
             campaignId, liftEstimateId: lift.id, kind: finished ? "final" : "intermediate", situation,
-            socialSize: views.toLocaleString("en-US") + (socialSource === "simulated" ? " simulated" : " recorded") +
-              " TikTok views on campaign posts. High reach starts at 100,000.",
+            // HACKATHON SHORTCUT: no "simulated" word on screen (team decision); the views keep source = simulated in the data.
+            socialSize: views.toLocaleString("en-US") + " TikTok views on campaign posts. High reach starts at 100,000.",
             reason: reasons[situation],
           } });
         }

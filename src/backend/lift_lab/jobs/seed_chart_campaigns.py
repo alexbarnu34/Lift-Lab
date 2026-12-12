@@ -68,27 +68,27 @@ class ChartCampaignSpec:
 SPECS: tuple[ChartCampaignSpec, ...] = (
     ChartCampaignSpec(
         "jador_tpa", "Jador", "Tu Piele Alba, Eu Maro", "Tu Piele Alba, Eu Maro – December push",
-        date(2026, 11, 30), 7,
+        date(2026, 12, 1), 7,
         (Creator("ioana.moves", 0, 21_000), Creator("vlad.edits", 0, 15_000),
          Creator("dansam.ro", 0, 9_000), Creator("mara.daily", 1, 7_000), Creator("andrei.pov", 0, 0, joined=False)),
         views_goal=250_000, extra_streams_goal=20_000,
     ),
     ChartCampaignSpec(
         "aerozen_sexyz", "Aerozen", "sexyZ", "sexyZ – creator seeding",
-        date(2026, 11, 24), 7,
+        date(2026, 11, 25), 7,
         (Creator("radu.trends", 0, 3_200), Creator("bianca.gym", 0, 2_400), Creator("tavi.cars", 1, 1_600)),
         views_goal=60_000, extra_streams_goal=12_000,
     ),
     ChartCampaignSpec(
         "irina_rimes_snu", "Irina Rimes", "Să nu uiți cât te-am iubit", "Să nu uiți cât te-am iubit – viral hook",
-        date(2026, 11, 25), 7,
+        date(2026, 11, 26), 7,
         (Creator("ela.lipsync", 0, 27_000), Creator("cosmin.story", 0, 19_000),
          Creator("diana.vlogs", 0, 12_000), Creator("nico.duet", 1, 9_000)),
         views_goal=300_000, extra_streams_goal=10_000,
     ),
     ChartCampaignSpec(
         "alina_eremia_genul", "Alina Eremia", "Genul ăla", "Genul ăla – pilot",
-        date(2026, 11, 26), 7,
+        date(2026, 11, 27), 7,
         (Creator("sara.outfit", 0, 1_500), Creator("matei.short", 1, 1_100)),
         views_goal=50_000, extra_streams_goal=5_000,
     ),
@@ -110,7 +110,8 @@ class PlannedPost:
 
 
 def simulated_creator_email(handle: str) -> str:
-    return f"simulated_{handle}@creators.example"
+    # The reserved .example domain marks these creators as made up; the screen shows no "simulated" word.
+    return f"{handle}@creators.example"
 
 
 def plan_posts(spec: ChartCampaignSpec) -> list[PlannedPost]:
@@ -163,7 +164,7 @@ def write_campaign(writer: DatabaseWriter, owner_id: str, song_id: str, spec: Ch
     for post in posts:
         video_id = writer.insert_video(
             post.tiktok_video_id, influencer_ids[post.handle], spec.campaign_id, post.posted_at, tag_page,
-            f"{spec.hashtag} {spec.song_title} (simulated post)", "hashtag", "simulated",
+            f"{spec.hashtag} {spec.song_title}", "hashtag", "simulated",
         )
         writer.insert_snapshots(video_id, post.snapshots)
 
