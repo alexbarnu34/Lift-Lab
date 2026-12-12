@@ -303,8 +303,10 @@ details[open] > summary .chevron { transform: rotate(180deg); }
   line-height: 1.05; font-variant-numeric: tabular-nums;
 }
 .target__goal { font-size: var(--t-small); color: var(--p-muted); }
+.target__to-go { font-size: var(--t-small); font-weight: 500; padding-top: var(--s-2); margin-top: var(--s-1); border-top: 1px solid var(--line); }
+.target__to-go--done { color: var(--p-accent); }
 .ring-track { stroke: var(--p-surface); }
-.ring-fill { stroke: var(--p-ink); transition: stroke-dashoffset 600ms var(--ease-enter); }
+.ring-fill { stroke: var(--p-ink); transition: stroke-dashoffset 900ms var(--ease-enter); }
 
 /* time bar */
 .timebar { display: grid; gap: var(--s-3); }
@@ -352,6 +354,8 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .range__track { position: relative; height: 28px; }
 .range__axis { position: absolute; left: 0; right: 0; top: 13px; height: 2px; background: var(--p-surface); border-radius: 2px; }
 .range__band { position: absolute; top: 8px; height: 12px; border-radius: 6px; background: color-mix(in oklch, var(--p-ink) 28%, transparent); }
+.range__band { animation: range-draw 700ms var(--ease-enter) 200ms both; transform-origin: center; }
+@keyframes range-draw { from { transform: scaleX(0); } }
 .range__point { position: absolute; top: 4px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--p-ink); }
 .range__zero { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--p-muted); }
 .range__labels { position: relative; height: 18px; font-size: var(--t-label); color: var(--p-muted); }
@@ -423,6 +427,8 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .form { display: grid; gap: var(--s-4); }
 .form__status { font-size: var(--t-small); }
 .form__status:empty { display: none; }
+.shake { animation: shake 360ms cubic-bezier(.36, .07, .19, .97); }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .form__status--error { color: #9b2c1f; }
 
 /* ---------- create campaign ---------- */

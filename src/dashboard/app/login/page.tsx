@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 // The seeded demo account (MVP-14). HACKATHON SHORTCUT: no sign-up; one label account from the seed.
 const DEMO_EMAIL = "demo@liftlab.test";
@@ -21,6 +21,16 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [status, setStatus] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // Exaggerated feedback: a wrong password shakes the form once (rests under reduced motion).
+  function shake() {
+    const form = formRef.current;
+    if (!form) return;
+    form.classList.remove("shake");
+    void form.offsetWidth; // restart the animation when it fires twice in a row
+    form.classList.add("shake");
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,9 +56,12 @@ export default function LoginPage() {
         router.push("/campaigns");
         return;
       }
-      setStatus(response.status === 401
-        ? "That email and password did not match. Try again."
-        : "We could not log you in right now. The database may be waking up: try again in a few seconds.");
+      if (response.status === 401) {
+        setStatus("That email and password did not match. Try again.");
+        shake();
+      } else {
+        setStatus("We could not log you in right now. The database may be waking up: try again in a few seconds.");
+      }
     } catch {
       setStatus("No connection to the server. Check your internet and try again.");
     }
@@ -63,7 +76,7 @@ export default function LoginPage() {
           <h1>Log in to your label</h1>
           <p className="muted">See what your TikTok campaigns turned into on Spotify in Romania.</p>
         </div>
-        <form className="card form" onSubmit={submit} noValidate>
+        <form ref={formRef} className="card form" onSubmit={submit} onAnimationEnd={() => formRef.current?.classList.remove("shake")} noValidate>
           <div className="field">
             <label className="field__label" htmlFor="email">Email</label>
             <input
