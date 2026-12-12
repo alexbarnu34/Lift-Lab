@@ -1,0 +1,70 @@
+import type { DataSource, InviteStatus, Situation, TargetMetric, TargetStatus, TimingResult } from "@/lib/contracts";
+
+// Presentation only: how numbers, dates and enum values read on screen. No business rules here.
+
+const integer = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
+const compact = new Intl.NumberFormat("en-GB", { notation: "compact", maximumFractionDigits: 1 });
+const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+export function formatInteger(value: number): string {
+  return integer.format(Math.round(value));
+}
+
+/** 120000 -> "120K" for tight places (stat columns); full numbers elsewhere. */
+export function formatCompact(value: number): string {
+  return value >= 10_000 ? compact.format(value) : integer.format(Math.round(value));
+}
+
+export function formatSigned(value: number): string {
+  const rounded = Math.round(value);
+  return `${rounded > 0 ? "+" : rounded < 0 ? "−" : ""}${integer.format(Math.abs(rounded))}`;
+}
+
+export function formatDate(iso: string): string {
+  return dateFormat.format(new Date(iso));
+}
+
+export function formatShortDate(iso: string): string {
+  return shortDate.format(new Date(iso));
+}
+
+export function addDays(iso: string, days: number): string {
+  const date = new Date(iso);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString();
+}
+
+export const METRIC_TEXT: Record<TargetMetric, { label: string; unit: string }> = {
+  influencers_joined: { label: "Influencers joined", unit: "influencers" },
+  campaign_views: { label: "Campaign views", unit: "views" },
+  sound_creates: { label: "Sound creates", unit: "creates" },
+  extra_streams: { label: "Extra streams", unit: "streams" },
+};
+
+export const TARGET_STATUS_TEXT: Record<TargetStatus, string> = {
+  not_started: "Not started",
+  in_progress: "In progress",
+  completed: "Completed",
+};
+
+export const INVITE_STATUS_TEXT: Record<InviteStatus, string> = {
+  invited: "Pending",
+  joined: "Joined",
+};
+
+export const TIMING_TEXT: Record<TimingResult, string> = {
+  followed: "Streams followed",
+  came_first: "Streams came first",
+  no_change: "No change",
+};
+
+export const SOURCE_TEXT: Record<DataSource, string> = {
+  kworb: "kworb (Spotify RO chart)",
+  chartex: "Chartex",
+  tiktok: "TikTok",
+  simulated: "simulated data",
+};
+
+/** Where gut feeling usually misreads the result (US-06): big but not converting, small but converting. */
+export const SURPRISING_SITUATIONS: ReadonlySet<Situation> = new Set<Situation>(["stop_change", "boost"]);
