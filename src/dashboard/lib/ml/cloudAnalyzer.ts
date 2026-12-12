@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { CampaignGeoLiftView, CountryLiftSummary, Situation } from "../contracts";
+import type { CampaignGeoLiftView, CountryLiftSummary, DataSource, Situation } from "../contracts";
 import { db } from "@/lib/db";
 import { assessCampaign, DAY, iso, measureMarket, METHOD, PRE_DAYS, windowFor } from "./measurement";
 import { TRAINED_THROUGH } from "./gbrEvaluator";
@@ -15,6 +15,8 @@ const note = "Spotify chart observations versus matched local controls. Observat
   "GBR flags next-day anomalies only after " + TRAINED_THROUGH + ". TikTok geography and search volumes are unavailable. " +
   "YouTube suggestions are local autocomplete results. Only verified one-day YouTube counts are shown separately.";
 
+const SOCIAL_SOURCES: DataSource[] = ["tiktok", "simulated"];
+
 export async function runCloudCampaignAnalysis(campaignId: string, now = new Date()) {
   return db.$transaction(async tx => {
     // Serialize concurrent dashboard, chat and verdict refreshes for this campaign only.
@@ -23,7 +25,8 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
       where: { id: campaignId },
       include: {
         song: { include: { keywords: { where: { source: "youtube_autocomplete" }, orderBy: { rank: "asc" } } } },
-        videos: { where: { source: "tiktok" }, include: { snapshots: { where: { source: "tiktok" } } } },
+        // Simulated posts (chart-demo campaigns: real charts, simulated TikTok) count like real ones and keep their source.
+        videos: { where: { source: { in: SOCIAL_SOURCES } }, include: { snapshots: { where: { source: { in: SOCIAL_SOURCES } } } } },
       },
     });
     if (campaign.isSeeded) throw new Error("Demo measurements are maintained by the simulator");
@@ -69,6 +72,7 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
     }));
     const ro = results.get("RO")!;
     const { waves, views, status, situation } = assessCampaign(ro, campaign.videos, window);
+    const socialSource: DataSource = campaign.videos.some(v => v.source === "simulated") ? "simulated" : "tiktok";
     const countries = [...results.values()].flatMap(r => r.summary ? [r.summary] : [])
       .sort((a, b) => Number(b.isConverting) - Number(a.isConverting) || b.extraStreamsPerDay - a.extraStreamsPerDay);
     const geo: CampaignGeoLiftView = {
@@ -117,13 +121,14 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
         if (situation && views !== null) {
           await tx.verdict.create({ data: {
             campaignId, liftEstimateId: lift.id, kind: finished ? "final" : "intermediate", situation,
-            socialSize: views.toLocaleString("en-US") + " recorded TikTok views on campaign posts. High reach starts at 100,000.",
+            socialSize: views.toLocaleString("en-US") + (socialSource === "simulated" ? " simulated" : " recorded") +
+              " TikTok views on campaign posts. High reach starts at 100,000.",
             reason: reasons[situation],
           } });
         }
       }
       await tx.campaign.update({ where: { id: campaignId }, data: { analysisKey } });
     }
-    return { geo, status, views, total: ro.total, waves, finished };
+    return { geo, status, views, socialSource, total: ro.total, waves, finished };
   }, { timeout: 20_000 });
 }

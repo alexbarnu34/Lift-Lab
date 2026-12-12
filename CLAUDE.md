@@ -36,6 +36,7 @@ Hackathon: Hackstage, 12–13 Dec 2026.
 - Replay a simulated campaign: `cd src/backend && python -m lift_lab.jobs.run_analysis --campaign-id <id>`
 - Tests: `cd src/dashboard && npm test` and `cd src/backend && python -m pytest -q` (includes `tests/test_lift_recovery.py`)
 - Seed demo data: `cd src/backend && python -m lift_lab.jobs.seed_demo` (add `--dry-run` to try it without a database; deterministic, simulated, MVP-14)
+- Chart demo campaigns (real chart songs, simulated TikTok posts): `cd src/backend && python -m lift_lab.jobs.seed_chart_campaigns` (add `--dry-run`); needs the `20261212190000_measurement_provenance` migration on the database
 - Deploy: Vercel project with Root Directory = src/dashboard; `npm install` runs `prisma generate` (postinstall). Migrations are NOT run in the Vercel build: Job 2 runs `npm run db:deploy` against Neon main after merging a migration.
 
 ## Architecture

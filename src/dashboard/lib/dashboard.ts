@@ -118,8 +118,8 @@ export async function getCampaignDashboard(ownerId: string, campaignId: string, 
 
   const joined = influencers.filter((row) => row.status === "joined").length;
   const currents: Record<TargetMetric, SourcedNumber> = {
-    influencers_joined: sourced(joined, stored.isSeeded ? "simulated" : "tiktok"),
-    campaign_views: live ? sourced(live.views, "tiktok") : sumCampaignViews(videos),
+    influencers_joined: sourced(joined, stored.isSeeded || live?.socialSource === "simulated" ? "simulated" : "tiktok"),
+    campaign_views: live ? sourced(live.views, live.socialSource) : sumCampaignViews(videos),
     sound_creates: await sumSoundCreates(stored.songId, stored.start, stored.durationDays, now),
     extra_streams: live ? sourced(live.total, "kworb") : await estimateExtraStreams(campaignId, elapsedDays, streamSource),
   };

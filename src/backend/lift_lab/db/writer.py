@@ -51,6 +51,13 @@ class DatabaseWriter:
                 (song_list,),
             )
 
+    def clear_chart_demo_campaigns(self, campaign_ids: Iterable[str], hashtags: Iterable[str]) -> None:
+        """Remove this job's own earlier campaigns (same stable id AND hashtag); children cascade. Real charts stay."""
+        self._execute(
+            "DELETE FROM campaign WHERE id = ANY(%s) AND hashtag = ANY(%s)",
+            (list(campaign_ids), list(hashtags)),
+        )
+
     def clear_campaign_analysis(self, campaign_id: str, kind: str | None = None) -> None:
         """Clear stored waves/anomalies/timings and the verdict of `kind` so re-running analysis is idempotent."""
         self._execute(

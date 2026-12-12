@@ -41,6 +41,15 @@ class DatabaseReader:
     def __init__(self, connection: psycopg.Connection) -> None:
         self._connection = connection
 
+    def find_song_id(self, artist: str, title: str) -> str:
+        """The catalog song with this exact artist and title; the chart history hangs off its id."""
+        with self._connection.cursor() as cursor:
+            cursor.execute("SELECT id FROM song WHERE artist = %s AND title = %s ORDER BY id LIMIT 1", (artist, title))
+            row = cursor.fetchone()
+        if row is None:
+            raise LookupError(f"Song not in the catalog: {artist} - {title}")
+        return str(row[0])
+
     def read_campaign_analysis_inputs(
         self, campaign_id: str, cutoff_day: date | None = None
     ) -> CampaignAnalysisInputs:
