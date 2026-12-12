@@ -42,12 +42,17 @@ export default function LoginPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      if (!response.ok) throw new Error(String(response.status));
-      router.push("/campaigns");
+      if (response.ok) {
+        router.push("/campaigns");
+        return;
+      }
+      setStatus(response.status === 401
+        ? "That email and password did not match. Try again."
+        : "We could not log you in right now. The database may be waking up: try again in a few seconds.");
     } catch {
-      setStatus("That email and password did not match. Try again.");
-      setSending(false);
+      setStatus("No connection to the server. Check your internet and try again.");
     }
+    setSending(false);
   }
 
   return (
