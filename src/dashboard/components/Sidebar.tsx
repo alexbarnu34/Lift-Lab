@@ -7,7 +7,6 @@ import type { CampaignListItem, SessionUser } from "@/lib/contracts";
 import { getCampaigns } from "@/lib/api";
 import { onCampaignsChanged } from "./campaignEvents";
 import { addDays, formatShortDate } from "./format";
-import { LogOutIcon, PlusIcon } from "./icons";
 import { SourceTag } from "./SourceTag";
 
 function campaignPhase(campaign: CampaignListItem, now: Date): string {
@@ -50,13 +49,13 @@ export function Sidebar({ user }: { user: SessionUser }) {
         <span className="sidebar__label">{user.labelName}</span>
       </div>
 
-      <Link href="/campaigns/new" className="btn btn--primary btn--block"><PlusIcon />New campaign</Link>
+      <Link href="/campaigns/new" className="btn btn--primary btn--block">New campaign</Link>
 
       <nav className="sidebar__nav" aria-labelledby="campaigns-heading">
         <h2 className="sidebar__heading" id="campaigns-heading">Campaigns</h2>
         {campaigns === null && !loadFailed && <div className="skeleton" style={{ height: 120 }} />}
-        {loadFailed && <p className="sidebar__label" style={{ padding: "0 8px" }}>Campaigns could not load. Refresh the page.</p>}
-        {campaigns?.length === 0 && <p className="sidebar__label" style={{ padding: "0 8px" }}>No campaigns yet.</p>}
+        {loadFailed && <p className="sidebar__label sidebar__note">Campaigns could not load. Refresh the page.</p>}
+        {campaigns?.length === 0 && <p className="sidebar__label sidebar__note">No campaigns yet.</p>}
         <ul className="campaign-list">
           {campaigns?.map((campaign) => {
             const href = `/campaigns/${campaign.id}`;
@@ -78,7 +77,7 @@ export function Sidebar({ user }: { user: SessionUser }) {
 
       <div className="sidebar__foot">
         <span className="sidebar__user" title={user.email}>{user.email}</span>
-        <button type="button" className="btn btn--secondary btn--block" onClick={logOut}><LogOutIcon />Log out</button>
+        <button type="button" className="btn btn--secondary btn--block" onClick={logOut}>Log out</button>
       </div>
     </aside>
   );

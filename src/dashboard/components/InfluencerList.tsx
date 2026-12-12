@@ -46,9 +46,9 @@ function InfluencerItem({ row, hashtag }: { row: InfluencerRow; hashtag: string 
     <details className="influencer">
       <summary className="influencer__summary">
         <span className={joined ? "avatar" : "avatar avatar--pending"} aria-hidden="true">{initials(row)}</span>
-        <span style={{ minWidth: 0 }}>
-          <span className="influencer__name" style={{ display: "block" }}>{name}</span>
-          <span className="influencer__sub" style={{ display: "block" }}>
+        <span className="influencer__who">
+          <span className="influencer__name">{name}</span>
+          <span className="influencer__sub">
             {joined ? row.email : "Invite sent, waiting for the TikTok login"}
           </span>
         </span>

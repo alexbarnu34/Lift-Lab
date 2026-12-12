@@ -1,14 +1,14 @@
 import type { ReactElement } from "react";
 import type { TargetCard as TargetCardView, TargetMetric, TargetStatus } from "@/lib/contracts";
 import { METRIC_TEXT, TARGET_STATUS_TEXT, formatInteger } from "./format";
-import { EyeIcon, SoundIcon, StreamsIcon, UsersIcon } from "./icons";
+import { PeopleGlyph, SoundGlyph, StreamsGlyph, ViewsGlyph } from "./icons";
 import { SourceTag } from "./SourceTag";
 
 const METRIC_ICON: Record<TargetMetric, () => ReactElement> = {
-  influencers_joined: UsersIcon,
-  campaign_views: EyeIcon,
-  sound_creates: SoundIcon,
-  extra_streams: StreamsIcon,
+  influencers_joined: PeopleGlyph,
+  campaign_views: ViewsGlyph,
+  sound_creates: SoundGlyph,
+  extra_streams: StreamsGlyph,
 };
 
 const STATUS_PILL: Record<TargetStatus, string> = {

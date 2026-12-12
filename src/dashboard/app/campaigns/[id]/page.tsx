@@ -8,7 +8,6 @@ import { InfluencerList } from "@/components/InfluencerList";
 import { TargetCard } from "@/components/TargetCard";
 import { TimeBar } from "@/components/TimeBar";
 import { VerdictBoxes } from "@/components/VerdictBoxes";
-import { ChatIcon } from "@/components/icons";
 
 type VerdictState =
   | { kind: "none" }
@@ -108,7 +107,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
                   type="button" className="btn btn--secondary" aria-expanded={chatOpen} aria-controls="campaign-chat"
                   onClick={() => setChatOpen(!chatOpen)}
                 >
-                  <ChatIcon />{chatOpen ? "Close chat" : "Ask about this campaign"}
+                  {chatOpen ? "Close chat" : "Ask about this campaign"}
                 </button>
               </div>
             </header>

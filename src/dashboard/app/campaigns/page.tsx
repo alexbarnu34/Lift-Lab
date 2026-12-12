@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getCampaigns } from "@/lib/api";
-import { PlusIcon } from "@/components/icons";
 
 // With campaigns: open the first one. Without: the empty state points to "New campaign".
 export default function CampaignsIndexPage() {
@@ -34,7 +33,7 @@ export default function CampaignsIndexPage() {
           <>
             <h1>Create your first campaign</h1>
             <p>Add the song, the dates, four targets and the influencers you work with. We send each one an invite link.</p>
-            <Link href="/campaigns/new" className="btn btn--primary"><PlusIcon />New campaign</Link>
+            <Link href="/campaigns/new" className="btn btn--primary">New campaign</Link>
           </>
         )}
       </div>

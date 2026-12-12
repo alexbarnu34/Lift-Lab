@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
-// Interface glyphs (24px grid, 1.75 stroke). Not brand logos: those come from the brand's own files.
+// Interface glyphs. Kept few on purpose: only where a shape says more than a word (disclosure, close, send, reply).
+// The four target glyphs are our own filled, two-tone drawings (cobalt on sand), not a stock icon set.
 
-function Glyph({ children }: { children: ReactNode }) {
+function Stroke({ children }: { children: ReactNode }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {children}
@@ -10,24 +11,50 @@ function Glyph({ children }: { children: ReactNode }) {
   );
 }
 
-export const PlusIcon = () => <Glyph><path d="M12 5v14M5 12h14" /></Glyph>;
-export const ChevronIcon = () => <Glyph><path d="m6 9 6 6 6-6" /></Glyph>;
-export const CloseIcon = () => <Glyph><path d="M6 6l12 12M18 6 6 18" /></Glyph>;
-export const SendIcon = () => <Glyph><path d="M5 12h13M13 6l6 6-6 6" /></Glyph>;
-export const ReplyIcon = () => <Glyph><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 6 6v4" /></Glyph>;
-export const ChatIcon = () => <Glyph><path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12z" /></Glyph>;
-export const LogOutIcon = () => <Glyph><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" /></Glyph>;
-export const CopyIcon = () => <Glyph><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></Glyph>;
-export const CheckIcon = () => <Glyph><path d="m5 12 5 5 9-10" /></Glyph>;
-export const ExternalIcon = () => <Glyph><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /></Glyph>;
+function Duotone({ children }: { children: ReactNode }) {
+  return <svg viewBox="0 0 32 32" aria-hidden="true">{children}</svg>;
+}
 
-export const UsersIcon = () => (
-  <Glyph><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6" /></Glyph>
+export const ChevronIcon = () => <Stroke><path d="m6 9 6 6 6-6" /></Stroke>;
+export const CloseIcon = () => <Stroke><path d="M6 6l12 12M18 6 6 18" /></Stroke>;
+export const SendIcon = () => <Stroke><path d="M5 12h13M13 6l6 6-6 6" /></Stroke>;
+export const ReplyIcon = () => <Stroke><path d="M9 14 4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 6 6v4" /></Stroke>;
+export const CopyIcon = () => <Stroke><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></Stroke>;
+export const CheckIcon = () => <Stroke><path d="m5 12 5 5 9-10" /></Stroke>;
+
+/** Two people: the one in front in cobalt, the one behind in sand. */
+export const PeopleGlyph = () => (
+  <Duotone>
+    <circle className="glyph-base" cx="21" cy="10" r="4.5" />
+    <path className="glyph-base" d="M13.5 26a7.5 7.5 0 0 1 15 0z" />
+    <circle className="glyph-ink" cx="12" cy="11.5" r="5" />
+    <path className="glyph-ink" d="M3 28a9 9 0 0 1 18 0z" />
+  </Duotone>
 );
-export const EyeIcon = () => (
-  <Glyph><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></Glyph>
+
+/** A play triangle on a phone-shaped card: views of the campaign clips. */
+export const ViewsGlyph = () => (
+  <Duotone>
+    <rect className="glyph-base" x="7" y="3" width="18" height="26" rx="4" />
+    <path className="glyph-ink" d="M13 11.2v9.6a1 1 0 0 0 1.5.86l8-4.8a1 1 0 0 0 0-1.72l-8-4.8a1 1 0 0 0-1.5.86z" />
+  </Duotone>
 );
-export const SoundIcon = () => (
-  <Glyph><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></Glyph>
+
+/** A sound wave: people making videos with the sound. */
+export const SoundGlyph = () => (
+  <Duotone>
+    <rect className="glyph-base" x="3" y="12" width="4" height="8" rx="2" />
+    <rect className="glyph-ink" x="9.5" y="6" width="4" height="20" rx="2" />
+    <rect className="glyph-base" x="16" y="9" width="4" height="14" rx="2" />
+    <rect className="glyph-ink" x="22.5" y="4" width="4" height="24" rx="2" />
+  </Duotone>
 );
-export const StreamsIcon = () => <Glyph><path d="M3 17l5-5 4 4 8-9" /><path d="M14 7h6v6" /></Glyph>;
+
+/** Rising bars, the last one cobalt: extra streams. */
+export const StreamsGlyph = () => (
+  <Duotone>
+    <rect className="glyph-base" x="4" y="18" width="6" height="10" rx="1.5" />
+    <rect className="glyph-base" x="13" y="12" width="6" height="16" rx="1.5" />
+    <rect className="glyph-ink" x="22" y="4" width="6" height="24" rx="1.5" />
+  </Duotone>
+);

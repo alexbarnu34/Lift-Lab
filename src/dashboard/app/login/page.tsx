@@ -78,7 +78,7 @@ export default function LoginPage() {
           <button className="btn btn--primary btn--block" type="submit" disabled={sending}>Log in</button>
           <p className={status && !sending ? "form__status form__status--error" : "form__status"} role="status">{status}</p>
         </form>
-        <p className="muted" style={{ fontSize: "var(--t-small)" }}>
+        <p className="muted note">
           Demo account: <span className="mono">{DEMO_EMAIL}</span>. The demo runs on simulated data.
         </p>
       </div>
