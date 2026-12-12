@@ -46,7 +46,6 @@ export function Sidebar({ user }: { user: SessionUser }) {
     <aside className="sidebar" aria-label="Campaigns">
       <div className="sidebar__top">
         <Link href="/campaigns" className="brand"><span className="logo" aria-hidden="true" /><span className="visually-hidden">Lift Lab</span></Link>
-        <span className="sidebar__label">{user.labelName}</span>
       </div>
 
       <Link href="/campaigns/new" className="btn btn--primary btn--block">New campaign</Link>
