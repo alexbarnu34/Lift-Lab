@@ -415,6 +415,20 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .composer__quote button { border: 0; background: none; cursor: pointer; padding: 0; color: var(--p-muted); width: 24px; height: 24px; display: grid; place-items: center; }
 .composer__row { display: flex; gap: var(--s-2); }
 .composer__row .input { flex: 1; }
+.composer__row .btn { padding: 0; width: var(--btn-h); flex: none; }
+.composer__quote-label { font-weight: 500; }
+.composer__quote button { position: relative; flex: none; }
+.composer__quote button::after { content: ""; position: absolute; inset: -10px; }
+.chat-slot { min-width: 0; }
+.chat__heading { display: grid; gap: var(--s-1); min-width: 0; }
+.chat__sub { font-size: var(--t-label); color: var(--p-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat__log { display: flex; flex-direction: column; gap: var(--s-4); }
+.suggestions { display: grid; gap: var(--s-2); justify-items: center; }
+.msg__bubble--error { background: color-mix(in oklch, var(--brand-terracotta) 10%, var(--card)) !important; color: var(--brand-terracotta); }
+.msg { animation: msg-in 240ms var(--ease-enter) both; }
+.msg--user { transform-origin: bottom right; }
+.msg--assistant { transform-origin: bottom left; }
+@keyframes msg-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 
 /* ---------- centred screens: login, invite ---------- */
 .centered { min-height: 100vh; display: grid; place-items: center; padding: var(--s-6) var(--s-4); }
@@ -465,7 +479,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 }
 @media (max-width: 900px) {
   .dash[data-chat="open"] { grid-template-columns: minmax(0, 1fr); }
-  .dash[data-chat="open"] .chat { position: fixed; inset: 0 0 0 auto; width: min(100%, 420px); z-index: 20; box-shadow: -12px 0 32px color-mix(in oklch, var(--p-ink) 14%, transparent); }
+  .dash[data-chat="open"] .chat-slot .chat { position: fixed; inset: 0 0 0 auto; width: min(100%, 420px); z-index: 20; box-shadow: -12px 0 32px color-mix(in oklch, var(--p-ink) 14%, transparent); }
   .video { grid-template-columns: minmax(0, 1fr) repeat(2, auto); }
   .video__stat--extra { display: none; }
 }

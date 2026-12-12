@@ -35,6 +35,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
   const [loadError, setLoadError] = useState(false);
   const [verdict, setVerdict] = useState<VerdictState>({ kind: "none" });
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatStarted, setChatStarted] = useState(false);
   const [quoted, setQuoted] = useState<string | undefined>();
   const verdictRef = useRef<HTMLDivElement>(null);
   const scrollToVerdict = useRef(false);
@@ -68,9 +69,14 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     verdictRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [verdict]);
 
+  function openChat() {
+    setChatStarted(true);
+    setChatOpen(true);
+  }
+
   function reply(quotedText: string) {
     setQuoted(quotedText);
-    setChatOpen(true);
+    openChat();
   }
 
   if (loadError) {
@@ -105,7 +111,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
               <div className="dash-head__actions">
                 <button
                   type="button" className="btn btn--secondary" aria-expanded={chatOpen} aria-controls="campaign-chat"
-                  onClick={() => setChatOpen(!chatOpen)}
+                  onClick={() => (chatOpen ? setChatOpen(false) : openChat())}
                 >
                   {chatOpen ? "Close chat" : "Ask about this campaign"}
                 </button>
@@ -166,9 +172,13 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
           </div>
         </div>
       )}
-      {chatOpen && (
-        <div id="campaign-chat" style={{ display: "contents" }}>
-          <ChatPanel campaignId={id} quotedVerdictBox={quoted} />
+      {/* Mounted on first open and kept while closed, so the conversation survives closing the panel. */}
+      {chatStarted && (
+        <div id="campaign-chat" className="chat-slot" hidden={!chatOpen}>
+          <ChatPanel
+            key={id} campaignId={id} campaignTitle={campaign?.title ?? "This campaign"}
+            quotedVerdictBox={quoted} onClearQuote={() => setQuoted(undefined)} onClose={() => setChatOpen(false)}
+          />
         </div>
       )}
     </div>
