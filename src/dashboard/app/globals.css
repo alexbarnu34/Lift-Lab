@@ -727,3 +727,24 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .detail__title, .attr-stats dt {
   text-transform: uppercase; letter-spacing: .12em; font-size: 11px;
 }
+
+/* ---------- campaign tabs (overview | cities and creators) ---------- */
+.tabs { display: flex; gap: var(--s-5); border-bottom: 1px solid var(--line); margin-top: calc(var(--s-5) * -1); }
+.tabs__link {
+  position: relative; display: inline-flex; align-items: center; min-height: 44px; text-decoration: none;
+  font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; color: var(--p-muted);
+  transition: color var(--m-out) var(--ease);
+}
+.tabs__link::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--p-ink);
+  transform: scaleX(0); transform-origin: left; transition: transform var(--m-out) var(--ease);
+}
+.tabs__link:hover { color: var(--p-ink); transition-duration: var(--m-in); }
+.tabs__link[aria-current="page"] { color: var(--p-ink); }
+.tabs__link[aria-current="page"]::after { transform: scaleX(1); }
+
+.geo-more {
+  min-height: 44px; border: 0; border-top: 1px solid var(--line); background: none; cursor: pointer; width: 100%;
+  font-size: var(--t-small); font-weight: 500; color: var(--p-ink); text-align: center;
+}
+.geo-more:hover { background: var(--tint); }

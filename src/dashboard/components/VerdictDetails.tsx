@@ -100,7 +100,7 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
             </p>
           )}
           {onSeeCities && (
-            <button type="button" className="link detail__more" onClick={onSeeCities}>See all {geo.cities.length} cities</button>
+            <button type="button" className="link detail__more" onClick={onSeeCities}>See the {geo.cities.length} cities and creators</button>
           )}
         </article>
 

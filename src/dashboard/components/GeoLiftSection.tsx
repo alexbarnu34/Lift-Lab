@@ -60,8 +60,13 @@ export function GeoLiftSection({ state, onRetry }: { state: GeoLiftState; onRetr
   );
 }
 
+// The five cities with the most extra streams; the rest one click away, so a flat city is never hidden for good.
+const FIRST_CITIES = 5;
+
 function CityTable({ cities, selected, onSelect }: { cities: CityLiftSummary[]; selected: string; onSelect: (city: string) => void }) {
+  const [showAll, setShowAll] = useState(false);
   const maxShare = Math.max(...cities.map((row) => row.tiktokViewsShare));
+  const shown = showAll ? cities : cities.slice(0, FIRST_CITIES);
   return (
     <div className="card geo-table">
       <div className="geo-row geo-row--head" aria-hidden="true">
@@ -71,7 +76,7 @@ function CityTable({ cities, selected, onSelect }: { cities: CityLiftSummary[]; 
         <span className="geo-col--lift">Lift</span>
         <span>Status</span>
       </div>
-      {cities.map((row) => (
+      {shown.map((row) => (
         <button
           key={row.city}
           type="button"
@@ -99,6 +104,11 @@ function CityTable({ cities, selected, onSelect }: { cities: CityLiftSummary[]; 
           </span>
         </button>
       ))}
+      {cities.length > FIRST_CITIES && (
+        <button type="button" className="geo-more" aria-expanded={showAll} onClick={() => setShowAll((all) => !all)}>
+          {showAll ? `Show the first ${FIRST_CITIES} cities` : `Show all ${cities.length} cities`}
+        </button>
+      )}
     </div>
   );
 }

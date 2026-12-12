@@ -60,7 +60,7 @@ export function Sidebar({ user }: { user: SessionUser }) {
         <ul className="campaign-list">
           {campaigns?.map((campaign) => {
             const href = `/campaigns/${campaign.id}`;
-            const current = pathname === href;
+            const current = pathname === href || pathname.startsWith(`${href}/`);
             return (
               <li key={campaign.id}>
                 <Link href={href} className="campaign-link" aria-current={current ? "page" : undefined}>

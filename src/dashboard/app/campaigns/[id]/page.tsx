@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contracts";
 import { getDashboard, getVerdict } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
-import { GeoLiftSection } from "@/components/GeoLiftSection";
+import { CampaignTabs } from "@/components/CampaignTabs";
 import { useGeoLift } from "@/components/useGeoLift";
 import { InfluencerList } from "@/components/InfluencerList";
 import { TargetCard } from "@/components/TargetCard";
@@ -113,9 +113,8 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     verdictRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [verdict]);
 
-  function scrollToCities() {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("geo-heading")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  function openCities() {
+    router.push(`/campaigns/${id}/cities`);
   }
 
   function openChat() {
@@ -166,6 +165,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
                 </button>
               </div>
             </header>
+            <CampaignTabs campaignId={id} current="overview" />
 
             {campaign.isSeeded && (
               <p className="banner banner--simulated">
@@ -220,12 +220,10 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
                 <VerdictBoxes
                   verdict={verdict.verdict} onReply={reply}
                   geo={geoLift.state.kind === "ready" ? geoLift.state.geo : null}
-                  onSeeCities={scrollToCities}
+                  onSeeCities={openCities}
                 />
               )}
             </div>
-
-            <GeoLiftSection key={id} state={geoLift.state} onRetry={geoLift.reload} />
           </div>
         </div>
       )}
