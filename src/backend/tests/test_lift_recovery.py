@@ -202,6 +202,14 @@ def test_geolift_ml_separates_converting_cities_from_empty_views_on_daily_panel(
 
     dataset = build_demo_dataset()
     finished = dataset.campaigns[0]
+    # Exercise the original ten-city fixture independently of the country demo.
+    from lift_lab.adapters.simulated import SimulatedCityPanelSource, daily_views_from_snapshots
+    from lift_lab.jobs.demo_dataset import SEED
+    views = daily_views_from_snapshots(
+        s for v in dataset.campaign_videos(finished.id) for s in dataset.snapshots[v.tiktok_video_id]
+    )
+    panel = SimulatedCityPanelSource({finished.song_id: 10_000}, {finished.song_id: views}, seed=SEED)
+    dataset.city_rows[finished.id] = panel.fetch_daily_city_panel(finished.song_id, DATA_START, finished.analysis_end)
     analysis = analyse_demo_campaign(dataset, finished)
     assert analysis.geolift is not None
 

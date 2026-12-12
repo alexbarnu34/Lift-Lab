@@ -1,6 +1,6 @@
 # Lift Lab
 
-Lift Lab tells a label marketer how much of the money spent on a TikTok campaign turned into real streams, and where to put the next euro. It covers Romania only. The demo runs on simulated data, and every screen labels it as simulated.
+Lift Lab compares a release's Spotify chart performance with similar recordings in each market. The Romanian comparison, linked TikTok posts and their timing inform a budget recommendation. This is observational evidence. The demo uses four explicitly simulated campaigns alongside a separate chart catalog.
 
 ## Repo layout
 
@@ -25,7 +25,7 @@ Lift Lab tells a label marketer how much of the money spent on a TikTok campaign
    ```
    cd src/dashboard && npm run dev
    ```
-5. Seed the demo data (simulated, deterministic; once, on an empty database):
+5. To populate the four simulated campaigns, run the demo seed. Rerunning replaces those demo campaigns, including their chat history.
    ```
    cd src/backend && python -m lift_lab.jobs.seed_demo
    ```
@@ -35,6 +35,32 @@ Lift Lab tells a label marketer how much of the money spent on a TikTok campaign
    cd src/dashboard && npm test
    cd src/backend && python -m pytest -q
    ```
+
+## Catalog refresh and deployment
+
+Apply `20261212190000_measurement_provenance` before deploying this API. Use a database branch with the earlier country migration already reviewed. That earlier migration drops the two prototype city tables. The new migration keeps existing rows. It leaves the reporting period unknown on old YouTube snapshots. Old keywords marked `kworb` stay hidden.
+
+Run these jobs in `src/backend` with the Python environment activated.
+
+```sh
+python -m lift_lab.jobs.fetch_real_history --offline
+python -m lift_lab.jobs.seed_real_history --dry-run
+python -m lift_lab.jobs.seed_real_history
+```
+
+Offline mode reads local cached pages. Omit `--offline` to collect fresh pages when network access is available. The catalog import upserts observations and suggestions. It does not create login accounts or erase campaigns. Use the demo seed separately to provision a demo login. The cached bundle is ignored by Git.
+
+The batch jobs do not run on a Vercel page request. Schedule ingestion separately for current charts. Retrain with `python -m lift_lab.jobs.train_chart_ml` from the cleaned bundle and redeploy the exported model to update anomaly detection. Check its time holdout error against the flat baseline before shipping.
+
+## Reading the API
+
+- Use `GET /api/songs?q=...` to inspect per-market coverage. Send the selected `songId`, title and artist together to `POST /api/campaigns`. A partial name cannot bind a recording. A new song without history remains trackable.
+- Creation, dashboard and geographic responses include `analysisStatus` for live campaigns. A successful creation with `failed` still has a campaign ID. Opening the dashboard retries analysis. A missing verdict returns HTTP 404. Display the dashboard status instead of defaulting to Cut.
+- `waiting_for_charts` means too few campaign days or a missing latest day. `insufficient_history` and `insufficient_controls` mean the pre-period or comparisons are inadequate. `waiting_for_social` and `timing_unclear` withhold budget advice while retaining usable chart comparisons. `ready` means a decision is available.
+- Read `marketStatus` for each country and `spotifyThrough` for the latest Romanian observation. Plot Spotify alone against the matched baseline. Keep missing values blank. A two-day YouTube count belongs in a separate `youtubeSnapshot`. Autocomplete suggestions have no query volume. The catalog uses Romanian suggestions. Foreign markets do not inherit them.
+- Country summaries and Romanian lift use the same fixed basket of 3–4 control recordings, matched on the preceding 14 days. The comparison needs at least 10 common pre-days and at least 3 common campaign days covering 70% of elapsed chart days. The estimate is the observed Spotify count minus the daily control baseline scaled by the mean pre-period log gap. The interval resamples blocks in both periods. It does not cover all sources of bias.
+- Dates are UTC, start inclusive and end exclusive. Only complete chart days enter analysis. The live dashboard can show today's TikTok counts. A posting wave groups linked posts by day. Timing compares three matched days on either side. Anomaly markers use next-day forecasts after the training cutoff. No individual creator is credited with a stream.
+- Simulated examples cover Scale (Noapte Alba), Boost (Ultimul Tren), Stop or change (Ecou) and Cut (Fara Semnal). The simulation uses a separate country panel. Python replay is limited to simulations. Live data refreshes on creation and on dashboard, geo or verdict reads.
 
 Migrations are run by Job 2 only: `cd src/dashboard && npm run db:migrate -- --name <change>`.
 

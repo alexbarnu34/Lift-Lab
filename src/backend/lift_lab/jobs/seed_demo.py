@@ -123,7 +123,7 @@ def format_summary(dataset: DemoDataset, results: dict[str, AnalysisResult]) -> 
         geolift_note = ""
         if result.geolift is not None:
             top_cities = [f"{c.city} (+{c.extra_streams_per_day:.0f}/d, +{c.lift_percent:.0f}%)" for c in result.geolift.cities[:3] if c.is_converting]
-            geolift_note = f" | geo-lift ML ({result.geolift.total_panel_observations} city-days): {', '.join(top_cities)}"
+            geolift_note = f" | geo-lift ML ({result.geolift.total_panel_observations} country-days): {', '.join(top_cities)}"
         lines.append(
             f"- {campaign.title} [{campaign.id}]: estimated "
             f"{lift.extra_streams_per_day:.0f} extra streams/day (range {lift.low:.0f} to {lift.high:.0f}, "

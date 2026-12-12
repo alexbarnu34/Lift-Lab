@@ -38,14 +38,16 @@ class DatabaseReader:
     ) -> CampaignAnalysisInputs:
         with self._connection.cursor() as cursor:
             cursor.execute(
-                "SELECT id, song_id, title, start, duration_days FROM campaign WHERE id = %s",
+                "SELECT id, song_id, title, start, duration_days, is_seeded FROM campaign WHERE id = %s",
                 (campaign_id,),
             )
             campaign_row = cursor.fetchone()
             if campaign_row is None:
                 raise CampaignNotFoundError(f"Campaign {campaign_id!r} does not exist")
-            _, song_id, title, start_day, duration_days = campaign_row
-            campaign_end = start_day + timedelta(days=int(duration_days))
+            _, song_id, title, start_day, duration_days, is_seeded = campaign_row
+            if not is_seeded:
+                raise ValueError("Use the dashboard analyzer for live campaigns. Python replay is for simulations.")
+            campaign_end = start_day + timedelta(days=int(duration_days) - 1)
             end_day = min(campaign_end, cutoff_day) if cutoff_day is not None else campaign_end
 
             cursor.execute(
@@ -130,28 +132,33 @@ class DatabaseReader:
                 sources.add(stream_source)
 
             joined, invited = self._read_invite_counts(cursor, campaign_id)
-            video_count, total_views, video_source = self._read_latest_video_totals(cursor, campaign_id)
+            video_count, total_views, video_source = self._read_latest_video_totals(
+                cursor, campaign_id, start_day, min(today + timedelta(days=1), campaign_end)
+            )
             if video_source:
                 sources.add(video_source)
 
-            creates_total, usage_source = self._read_tiktok_creates(cursor, str(song_id), start_day, effective_end)
+            creates_total, usage_source = self._read_tiktok_creates(
+                cursor, str(song_id), start_day, min(today, campaign_end - timedelta(days=1))
+            )
             if usage_source:
                 sources.add(usage_source)
 
             waves = self._read_waves(cursor, campaign_id)
             city_geolift = self._read_city_geolift(cursor, campaign_id)
-            verdict_dict, lift_dict = self._read_latest_verdict_and_lift(
+            verdict_dict, lift_dict, observed_total = self._read_latest_verdict_and_lift(
                 cursor, campaign_id, prefer_final=is_finished, lift_source=stream_source or "simulated"
             )
             targets = self._read_targets(
                 cursor=cursor,
                 campaign_id=campaign_id,
                 joined=joined,
-                total_views=total_views if video_count > 0 else None,
-                video_source=video_source or "simulated",
+                total_views=total_views if video_source else None,
+                video_source=video_source or ("simulated" if stream_source == "simulated" else "tiktok"),
                 creates_total=creates_total,
-                usage_source=usage_source or "simulated",
+                usage_source=usage_source or ("simulated" if stream_source == "simulated" else "chartex"),
                 lift_dict=lift_dict,
+                observed_total=observed_total,
                 days_running=max(0, (effective_end - start_day).days),
             )
 
@@ -181,23 +188,15 @@ class DatabaseReader:
         cursor: psycopg.Cursor, campaign_id: str, song_id: str, end_day: date
     ) -> list[DailyCityInputRow]:
         cursor.execute(
-            "SELECT country_code, date, COALESCE(spotify_streams, 0) + COALESCE(youtube_views, 0), source::text "
-            "FROM song_country_daily WHERE song_id = %s AND date <= %s ORDER BY country_code ASC, date ASC",
-            (song_id, end_day),
+            "SELECT country, country_code, date, streams, share, views FROM simulated_country_day "
+            "WHERE campaign_id = %s AND date <= %s ORDER BY country_code, date",
+            (campaign_id, end_day),
         )
         return [
-            DailyCityInputRow(
-                song_key=song_id,
-                city=str(row[0]),
-                country=str(row[0]),
-                day=row[1],
-                spotify_streams=max(1, int(row[2])),
-                tiktok_views_share=0.1,
-                tiktok_views=0,
-                source=_as_source(str(row[3])),
-            )
+            DailyCityInputRow(song_key=song_id, city=str(row[0]), country=str(row[1]),
+                              day=row[2], spotify_streams=int(row[3]), tiktok_views_share=float(row[4]),
+                              tiktok_views=int(row[5]), source="simulated")
             for row in cursor.fetchall()
-            if int(row[2]) > 0
         ]
 
     @staticmethod
@@ -207,6 +206,7 @@ class DatabaseReader:
             "top_keywords, spotify_extra_per_day, youtube_extra_per_day, extra_streams_per_day, "
             "low, high, lift_percent, is_converting, anomaly_days, method, source::text "
             "FROM country_lift_estimate WHERE campaign_id = %s "
+            "AND (source = 'simulated' OR method = 'spotify_matched_log_gap_v2') "
             "ORDER BY is_converting DESC, extra_streams_per_day DESC",
             (campaign_id,),
         )
@@ -214,12 +214,12 @@ class DatabaseReader:
             {
                 "country": str(r[0]),
                 "countryCode": str(r[1]),
-                "tiktokViewsShare": float(r[2]),
-                "totalTiktokViews": int(r[3]),
-                "totalKeywordSearches": int(r[4]),
+                "tiktokViewsShare": float(r[2]) if r[2] is not None else None,
+                "totalTiktokViews": int(r[3]) if r[3] is not None else None,
+                "totalKeywordSearches": None,
                 "topKeywords": [s.strip() for s in str(r[5]).split("|") if s.strip()],
                 "spotifyExtraPerDay": round(float(r[6])) if float(r[6]).is_integer() else float(r[6]),
-                "youtubeExtraPerDay": round(float(r[7])) if float(r[7]).is_integer() else float(r[7]),
+                "youtubeExtraPerDay": None,
                 "extraStreamsPerDay": round(float(r[8])) if float(r[8]).is_integer() else float(r[8]),
                 "low": round(float(r[9])) if float(r[9]).is_integer() else float(r[9]),
                 "high": round(float(r[10])) if float(r[10]).is_integer() else float(r[10]),
@@ -266,22 +266,21 @@ class DatabaseReader:
         return counts.get("joined", 0), counts.get("invited", 0)
 
     @staticmethod
-    def _read_latest_video_totals(cursor: psycopg.Cursor, campaign_id: str) -> tuple[int, int, str | None]:
-        cursor.execute("SELECT COUNT(*) FROM video WHERE campaign_id = %s", (campaign_id,))
-        row = cursor.fetchone()
-        video_count = int(row[0]) if row is not None else 0
+    def _read_latest_video_totals(
+        cursor: psycopg.Cursor, campaign_id: str, start_day: date, end_exclusive: date
+    ) -> tuple[int, int, str | None]:
         cursor.execute(
-            "SELECT DISTINCT ON (vs.video_id) vs.views, vs.source::text "
-            "FROM video_snapshot vs JOIN video v ON v.id = vs.video_id "
-            "WHERE v.campaign_id = %s "
-            "ORDER BY vs.video_id, vs.captured_at DESC",
-            (campaign_id,),
+            "SELECT DISTINCT ON (v.id) vs.views, vs.source::text "
+            "FROM video v LEFT JOIN video_snapshot vs ON vs.video_id=v.id "
+            "AND vs.captured_at >= v.posted_at AND vs.captured_at < %s "
+            "WHERE v.campaign_id=%s AND v.posted_at >= %s AND v.posted_at < %s "
+            "ORDER BY v.id, vs.captured_at DESC",
+            (end_exclusive, campaign_id, start_day, end_exclusive),
         )
         rows = cursor.fetchall()
-        if not rows:
-            return video_count, 0, None
-        total_views = sum(int(r[0]) for r in rows)
-        return video_count, total_views, str(rows[0][1])
+        if not rows or any(r[0] is None for r in rows):
+            return len(rows), 0, None
+        return len(rows), sum(int(r[0]) for r in rows), str(rows[0][1])
 
     @staticmethod
     def _read_tiktok_creates(
@@ -313,7 +312,7 @@ class DatabaseReader:
     @staticmethod
     def _read_latest_verdict_and_lift(
         cursor: psycopg.Cursor, campaign_id: str, prefer_final: bool, lift_source: str
-    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, float | None]:
         order_clause = (
             "ORDER BY (v.kind = 'final'::verdict_kind) DESC, v.computed_at DESC"
             if prefer_final
@@ -321,24 +320,24 @@ class DatabaseReader:
         )
         cursor.execute(
             f"SELECT v.kind::text, v.computed_at, v.social_size, v.situation::text, v.reason, "
-            f"le.extra_streams_per_day, le.low, le.high "
+            f"le.extra_streams_per_day, le.low, le.high, le.observed_extra_total "
             f"FROM verdict v JOIN lift_estimate le ON le.id = v.lift_estimate_id "
-            f"WHERE v.campaign_id = %s {order_clause} LIMIT 1",
+            f"WHERE v.campaign_id = %s AND le.method <> 'gbr_1y_multicountry_cloud' {order_clause} LIMIT 1",
             (campaign_id,),
         )
         row = cursor.fetchone()
         if row is None:
             cursor.execute(
-                "SELECT extra_streams_per_day, low, high FROM lift_estimate "
-                "WHERE campaign_id = %s ORDER BY computed_at DESC LIMIT 1",
+                "SELECT extra_streams_per_day, low, high, observed_extra_total FROM lift_estimate "
+                "WHERE campaign_id = %s AND method <> 'gbr_1y_multicountry_cloud' ORDER BY computed_at DESC LIMIT 1",
                 (campaign_id,),
             )
             le_row = cursor.fetchone()
             if le_row is None:
-                return None, None
-            return None, _format_lift(float(le_row[0]), float(le_row[1]), float(le_row[2]), lift_source)
+                return None, None, None
+            return None, _format_lift(float(le_row[0]), float(le_row[1]), float(le_row[2]), lift_source), le_row[3]
 
-        kind, computed_at, social_size, situation, reason, extra, low, high = row
+        kind, computed_at, social_size, situation, reason, extra, low, high, observed_total = row
         lift_dict = _format_lift(float(extra), float(low), float(high), lift_source)
         verdict_dict = {
             "kind": str(kind),
@@ -348,7 +347,7 @@ class DatabaseReader:
             "situation": str(situation),
             "recommendation": str(reason),
         }
-        return verdict_dict, lift_dict
+        return verdict_dict, lift_dict, observed_total
 
     @staticmethod
     def _read_targets(
@@ -360,6 +359,7 @@ class DatabaseReader:
         creates_total: int | None,
         usage_source: str,
         lift_dict: dict[str, Any] | None,
+        observed_total: float | None,
         days_running: int,
     ) -> list[dict[str, Any]]:
         cursor.execute(
@@ -367,10 +367,13 @@ class DatabaseReader:
             (campaign_id,),
         )
         extra_total: int | None = None
-        lift_source = "simulated"
+        lift_source = "simulated" if video_source == "simulated" else "kworb"
         if lift_dict is not None:
-            extra_total = round(float(lift_dict["extraStreamsPerDay"]) * days_running)
             lift_source = str(lift_dict["source"])
+            if observed_total is not None:
+                extra_total = round(observed_total)
+            elif lift_source == "simulated":
+                extra_total = round(float(lift_dict["extraStreamsPerDay"]) * days_running)
 
         current_by_metric: dict[str, tuple[int | None, str]] = {
             "influencers_joined": (joined, video_source),

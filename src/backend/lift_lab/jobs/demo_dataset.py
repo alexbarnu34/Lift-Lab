@@ -8,10 +8,11 @@ Dates are anchored so DATA_END matches the Hackstage demo window (12-13 Dec 2026
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
 from lift_lab.adapters.simulated import (
+    CitySpec,
     PlantedLift,
     SimulatedCityPanelSource,
     SimulatedSoundUsageSource,
@@ -72,7 +73,7 @@ class CampaignRecord:
 
     @property
     def analysis_end(self) -> date:
-        return self.end if self.is_finished else DATA_END
+        return self.end - timedelta(days=1) if self.is_finished else DATA_END
 
 
 @dataclass(frozen=True)
@@ -151,12 +152,15 @@ _CONTROL_BASELINES = {
 
 def build_demo_dataset() -> DemoDataset:
     song_a, song_b = stable_id("song-campaign-a"), stable_id("song-campaign-b")
+    song_c, song_d = stable_id("song-campaign-c"), stable_id("song-campaign-d")
     controls = {stable_id(name): base for name, base in _CONTROL_BASELINES.items()}
     weak_control_id = stable_id("control-4")
 
     songs = [
         SongRecord(song_a, "Noapte Alba (simulated)", "Demo Artist RO"),
         SongRecord(song_b, "Ultimul Tren (simulated)", "Demo Artist RO"),
+        SongRecord(song_c, "Ecou (simulated)", "Demo Artist RO"),
+        SongRecord(song_d, "Fara Semnal (simulated)", "Demo Artist RO"),
     ]
     songs += [
         SongRecord(stable_id(name), f"Control Song {idx} (simulated)", "Various RO")
@@ -197,7 +201,18 @@ def build_demo_dataset() -> DemoDataset:
         ),
     ]
 
-    baselines = {song_a: 10_000.0, song_b: 7_500.0, **controls}
+    for suffix, song_id, title in [
+        ("c", song_c, "Ecou - Viral hook"),
+        ("d", song_d, "Fara Semnal - Pilot"),
+    ]:
+        campaigns.append(CampaignRecord(
+            id=stable_id(f"campaign-{suffix}"), song_id=song_id,
+            title=f"{title} (finished)", hashtag=f"#liftlabdemo{suffix}",
+            start=date(2026, 11, 12), duration_days=21, is_finished=True, targets=_TARGETS_A,
+            planted_lift=PlantedLift(start_day=date(2026, 11, 12), relative_lift=0.0),
+        ))
+    campaigns = [replace(c, title=f"[SIMULATED] {c.title}") for c in campaigns]
+    baselines = {song_a: 10_000.0, song_b: 7_500.0, song_c: 9_000.0, song_d: 8_500.0, **controls}
     lifts = {c.song_id: c.planted_lift for c in campaigns}
     control_sound_spikes = {
         weak_control_id: {date(2026, 11, 4): 5.0, date(2026, 11, 5): 6.0, date(2026, 11, 6): 4.5}
@@ -205,7 +220,7 @@ def build_demo_dataset() -> DemoDataset:
 
     streams = SimulatedStreamSource(baselines, lifts, seed=SEED, chart_floor=RO_TOP200_FLOOR)
     usage = SimulatedSoundUsageSource(
-        {song_a: 45.0, song_b: 32.0, **{k: 20.0 for k in controls}},
+        {song_a: 45.0, song_b: 32.0, song_c: 95.0, song_d: 12.0, **{k: 20.0 for k in controls}},
         lifts,
         seed=SEED,
         sound_spikes=control_sound_spikes,
@@ -231,11 +246,18 @@ def build_demo_dataset() -> DemoDataset:
         )
         for c in campaigns
     }
-    city_source = SimulatedCityPanelSource(baselines, daily_views_by_song, seed=SEED)
-    city_rows = {
-        c.id: city_source.fetch_daily_city_panel(c.song_id, DATA_START, c.analysis_end)
-        for c in campaigns
-    }
+    # One simulated series per country. Never overwrite several cities sharing a country key.
+    markets = (
+        CitySpec("Romania", "RO", 0.80, 0.73, 0.34),
+        CitySpec("United Kingdom", "GB", 0.09, 0.12, 0.35),
+        CitySpec("Italy", "IT", 0.06, 0.09, 0.27),
+        CitySpec("Spain", "ES", 0.05, 0.06, 0.00),
+    )
+    city_rows = {}
+    for c in campaigns:
+        panel = markets if c.song_id in (song_a, song_b) else tuple(replace(m, conversion_strength=0) for m in markets)
+        source = SimulatedCityPanelSource(baselines, daily_views_by_song, cities=panel, seed=SEED)
+        city_rows[c.id] = source.fetch_daily_city_panel(c.song_id, DATA_START, c.analysis_end)
     return DemoDataset(
         label_user_id=stable_id("label-user"),
         songs=songs,
@@ -306,6 +328,9 @@ _VIDEO_PLAN = [
     ("v2", 0, 1, date(2026, 11, 3), 5_000.0, {date(2026, 11, 6): 6.0, date(2026, 11, 7): 5.0}),
     ("v3", 0, 0, date(2026, 11, 10), 4_500.0, {date(2026, 11, 14): 7.0}),
     ("v4", 1, 0, date(2026, 11, 29), 2_600.0, {date(2026, 12, 4): 7.0}),
+    ("v6", 2, 0, date(2026, 11, 13), 14_000.0, {date(2026, 11, 19): 12.0}),
+    ("v7", 2, 1, date(2026, 11, 14), 9_500.0, {date(2026, 11, 19): 8.0}),
+    ("v8", 3, 0, date(2026, 11, 13), 800.0, {date(2026, 11, 19): 4.0}),
     ("v5", 1, 1, date(2026, 11, 30), 2_200.0, {date(2026, 12, 4): 6.0}),
 ]
 

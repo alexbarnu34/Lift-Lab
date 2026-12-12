@@ -73,3 +73,4 @@ ALTER TABLE "song_keyword" ADD CONSTRAINT "song_keyword_song_id_fkey" FOREIGN KE
 
 -- AddForeignKey
 ALTER TABLE "country_lift_estimate" ADD CONSTRAINT "country_lift_estimate_campaign_id_fkey" FOREIGN KEY ("campaign_id") REFERENCES "campaign"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
