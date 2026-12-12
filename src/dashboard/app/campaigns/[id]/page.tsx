@@ -5,6 +5,7 @@ import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contract
 import { getDashboard, getVerdict } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
 import { GeoLiftSection } from "@/components/GeoLiftSection";
+import { useGeoLift } from "@/components/useGeoLift";
 import { InfluencerList } from "@/components/InfluencerList";
 import { TargetCard } from "@/components/TargetCard";
 import { TimeBar } from "@/components/TimeBar";
@@ -51,6 +52,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
   const [quoted, setQuoted] = useState<string | undefined>();
   const verdictRef = useRef<HTMLDivElement>(null);
   const scrollToVerdict = useRef(false);
+  const geoLift = useGeoLift(id);
 
   useEffect(() => {
     setDashboard(null);
@@ -85,6 +87,11 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     verdictRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [verdict]);
+
+  function scrollToCities() {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("geo-heading")?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }
 
   function openChat() {
     setChatStarted(true);
@@ -184,10 +191,16 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
             <div ref={verdictRef} style={{ scrollMarginTop: 24 }}>
               {verdict.kind === "loading" && <div className="skeleton" style={{ height: 320 }} aria-busy="true" />}
               {verdict.kind === "error" && <p className="banner" role="alert">{verdict.message}</p>}
-              {verdict.kind === "shown" && <VerdictBoxes verdict={verdict.verdict} onReply={reply} />}
+              {verdict.kind === "shown" && (
+                <VerdictBoxes
+                  verdict={verdict.verdict} onReply={reply}
+                  geo={geoLift.state.kind === "ready" ? geoLift.state.geo : null}
+                  onSeeCities={scrollToCities}
+                />
+              )}
             </div>
 
-            <GeoLiftSection key={id} campaignId={id} />
+            <GeoLiftSection key={id} state={geoLift.state} onRetry={geoLift.reload} />
           </div>
         </div>
       )}

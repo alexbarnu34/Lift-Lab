@@ -605,6 +605,32 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .attr-stats p { font-size: var(--t-label); }
 @container (max-width: 760px) { .attr-stats { grid-template-columns: minmax(0, 1fr); } }
 .box__confidence { font-size: var(--t-small); }
+.box__bars { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--line); }
+.box__minihead { font-size: var(--t-label); color: var(--p-muted); }
+.minibar { display: grid; grid-template-columns: minmax(0, 10.5em) minmax(40px, 1fr) 3em; align-items: center; gap: var(--s-3); font-size: var(--t-small); }
+.minibar__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.minibar__track { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.minibar__track i { display: block; height: 100%; border-radius: 3px; background: var(--p-ink); }
+.minibar .num { text-align: right; }
+
+/* Behind the verdict: cities, influencers, next euro */
+.details { display: grid; gap: var(--s-3); margin-top: var(--s-5); }
+.details__title { font-size: var(--t-h3); }
+.details__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
+@container (max-width: 860px) { .details__grid { grid-template-columns: minmax(0, 1fr); } }
+.detail { animation-delay: 180ms; }
+.detail--accent { background: var(--tint); }
+.detail__lede { line-height: 1.5; }
+.detail__flag { color: var(--brand-terracotta); }
+.detail__more { justify-self: start; background: none; border: 0; padding: 0; font: inherit; font-size: var(--t-small); cursor: pointer; }
+.detail-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); font-size: var(--t-small); }
+.detail-rows li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--s-3); padding: 6px 0; border-bottom: 1px solid var(--line); }
+.detail-rows li:last-child { border-bottom: 0; }
+.detail-rows li:not(:has(.geo-country)) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.detail-rows__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actions { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); font-size: var(--t-small); line-height: 1.5; }
+.actions li { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); gap: var(--s-3); align-items: start; }
+.actions .pill { justify-content: center; margin-top: 1px; }
 
 /* ---------- loading ---------- */
 .skeleton { background: var(--p-surface); border-radius: var(--r-md); animation: pulse 1.6s ease-in-out infinite; }

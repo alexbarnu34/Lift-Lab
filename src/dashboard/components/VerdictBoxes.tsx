@@ -1,15 +1,19 @@
 "use client";
 
-import type { LiftRange, Situation, VerdictView } from "@/lib/contracts";
+import type { CampaignGeoLiftView, LiftRange, Situation, VerdictView } from "@/lib/contracts";
+import { VerdictDetails } from "./VerdictDetails";
 import { SITUATION_TEXT } from "@/lib/domain/situation";
 import { SURPRISING_SITUATIONS, formatDate, formatInteger, formatSigned } from "./format";
-import { ReplyIcon } from "./icons";
+import { ReplyButton } from "./ReplyButton";
 import { useCountUp } from "./motion";
 import { SourceTag } from "./SourceTag";
 
 interface VerdictBoxesProps {
   verdict: VerdictView;
   onReply: (quotedText: string) => void;
+  /** City and influencer results behind the verdict; null when the campaign has none yet. */
+  geo?: CampaignGeoLiftView | null;
+  onSeeCities?: () => void;
 }
 
 // Same rule as the analysis (src/backend/lift_lab/analysis/verdict.py): social size x converting.
@@ -64,20 +68,19 @@ function RangeChart({ lift }: { lift: LiftRange }) {
   );
 }
 
-function ReplyButton({ boxName, quote, onReply }: { boxName: string; quote: string; onReply: (text: string) => void }) {
-  return (
-    <button type="button" className="box__reply" onClick={() => onReply(quote)} aria-label={`Reply about ${boxName} in the chat`}>
-      <ReplyIcon />Reply
-    </button>
-  );
-}
 
-export function VerdictBoxes({ verdict, onReply }: VerdictBoxesProps) {
+export function VerdictBoxes({ verdict, onReply, geo = null, onSeeCities }: VerdictBoxesProps) {
   const lift = verdict.conversion;
   const situation = SITUATION_TEXT[verdict.situation];
   const isFinal = verdict.kind === "final";
   const conversionText = conversionSentence(lift);
   const countedLift = useCountUp(lift.noClearEffect ? null : lift.extraStreamsPerDay);
+
+  const viewBringers = (geo?.attribution?.influencers ?? [])
+    .slice()
+    .sort((a, b) => b.viewsShareOfCampaign - a.viewsShareOfCampaign)
+    .slice(0, 3);
+  const convertingCities = geo ? geo.cities.filter((c) => c.isConverting).length : 0;
 
   const quotes = {
     social: `Social size: ${verdict.socialSize}`,
@@ -101,6 +104,18 @@ export function VerdictBoxes({ verdict, onReply }: VerdictBoxesProps) {
           <h3 className="box__label"><span className="box__index">1</span>Social size</h3>
           <p className="box__big">{BIG_SOCIAL.has(verdict.situation) ? "Big reach" : "Small reach"}</p>
           <p className="box__text">{verdict.socialSize}</p>
+          {viewBringers.length > 0 && (
+            <div className="box__bars">
+              <p className="box__minihead">Who brought the views</p>
+              {viewBringers.map((person) => (
+                <div key={person.influencerId} className="minibar">
+                  <span className="minibar__name">{person.name}</span>
+                  <span className="minibar__track" aria-hidden="true"><i style={{ width: `${person.viewsShareOfCampaign * 100}%` }} /></span>
+                  <span className="num">{Math.round(person.viewsShareOfCampaign * 100)}%</span>
+                </div>
+              ))}
+            </div>
+          )}
           <p className="box__note">Measured on the views of the campaign’s hashtag videos, not on streams.</p>
         </article>
 
@@ -128,6 +143,12 @@ export function VerdictBoxes({ verdict, onReply }: VerdictBoxesProps) {
               <span className="muted"> · share of 1,000 resamples where the song gained streams</span>
             </p>
           )}
+          {geo && (
+            <p className="box__confidence">
+              <b><span className="num">{convertingCities} of {geo.cities.length}</span> cities converted</b>
+              <span className="muted"> · from the City Geo-Lift model</span>
+            </p>
+          )}
         </article>
 
         <article className="card box" style={{ animationDelay: "120ms" }}>
@@ -148,6 +169,8 @@ export function VerdictBoxes({ verdict, onReply }: VerdictBoxesProps) {
           )}
         </article>
       </div>
+
+      {geo && <VerdictDetails geo={geo} situation={verdict.situation} onReply={onReply} onSeeCities={onSeeCities} />}
     </section>
   );
 }

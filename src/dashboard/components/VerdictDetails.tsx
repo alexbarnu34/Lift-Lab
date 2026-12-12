@@ -1,0 +1,120 @@
+import type { CampaignGeoLiftView, Situation } from "@/lib/contracts";
+import { buildNextEuroActions, type NextEuroKind } from "@/lib/domain/nextEuro";
+import { ReplyButton } from "./ReplyButton";
+import { SourceTag } from "./SourceTag";
+import { formatSigned } from "./format";
+
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+const signedPercent = (value: number) => `${value >= 0 ? "+" : "−"}${Math.abs(value).toFixed(1)}%`;
+const TOP_CITIES = 3;
+
+const CONVERSION_PILL = {
+  converted: { label: "Converted", className: "pill pill--done pill--small" },
+  partly: { label: "Partly", className: "pill pill--progress pill--small" },
+  empty: { label: "Empty views", className: "pill pill--warn pill--small" },
+} as const;
+
+const ACTION_LABEL: Record<NextEuroKind, { label: string; className: string }> = {
+  hold: { label: "Hold", className: "pill pill--quiet pill--small" },
+  invest: { label: "Invest", className: "pill pill--done pill--small" },
+  target: { label: "Target", className: "pill pill--progress pill--small" },
+  cut: { label: "Cut", className: "pill pill--warn pill--small" },
+};
+
+interface VerdictDetailsProps {
+  geo: CampaignGeoLiftView;
+  situation: Situation;
+  onReply: (quotedText: string) => void;
+  onSeeCities?: () => void;
+}
+
+/** Behind the verdict: where it converted, who drove it, and where the next euro goes. */
+export function VerdictDetails({ geo, situation, onReply, onSeeCities }: VerdictDetailsProps) {
+  const source = geo.cities[0]?.source ?? "simulated";
+  const best = geo.cities.filter((c) => c.isConverting).sort((a, b) => b.extraStreamsPerDay - a.extraStreamsPerDay).slice(0, TOP_CITIES);
+  const empty = geo.cities.filter((c) => !c.isConverting);
+  const attribution = geo.attribution;
+  const leader = attribution?.influencers.find((i) => i.influencerId === attribution.leaderId);
+  const front = attribution?.influencers[0];
+  const actions = buildNextEuroActions(situation, geo.cities, attribution);
+
+  const quotes = {
+    cities: `Where it worked: ${best.map((c) => `${c.city} ${formatSigned(c.extraStreamsPerDay)} a day (${signedPercent(c.liftPercent)})`).join(", ")}; empty views in ${empty.map((c) => c.city).join(", ") || "no city"}.`,
+    influencers: attribution
+      ? `Who drove it: ${attribution.influencers.map((i) => `${i.name} ${percent(i.liftShare)} of the city lift (${i.conversion})`).join(", ")}.`
+      : "Who drove it: no influencer attribution yet.",
+    nextEuro: `Where to put the next euro: ${actions.map((a) => a.text).join(" ")}`,
+  };
+
+  return (
+    <div className="details">
+      <h3 className="details__title">Behind the verdict</h3>
+      <div className="details__grid">
+        <article className="card box detail">
+          <ReplyButton boxName="where it worked" quote={quotes.cities} onReply={onReply} />
+          <p className="box__label">Where it worked<SourceTag source={source} /></p>
+          <ul className="detail-rows">
+            {best.map((c) => (
+              <li key={c.city}>
+                <span className="geo-country">{c.country}</span>
+                <span className="detail-rows__name">{c.city}</span>
+                <span className="num">{formatSigned(c.extraStreamsPerDay)}/day</span>
+                <span className="num muted">{signedPercent(c.liftPercent)}</span>
+              </li>
+            ))}
+          </ul>
+          {empty.length > 0 && (
+            <p className="box__note">
+              <b className="detail__flag">Empty views:</b>{" "}
+              {empty.map((c) => `${c.city} (${percent(c.tiktokViewsShare)} of views)`).join(", ")}. Views there did not turn into streams.
+            </p>
+          )}
+          {onSeeCities && (
+            <button type="button" className="link detail__more" onClick={onSeeCities}>See all {geo.cities.length} cities</button>
+          )}
+        </article>
+
+        <article className="card box detail">
+          <ReplyButton boxName="who drove it" quote={quotes.influencers} onReply={onReply} />
+          <p className="box__label">Who drove it<SourceTag source={source} /></p>
+          {attribution && front ? (
+            <>
+              <p className="detail__lede">
+                {leader ? <><b>{leader.name}</b> led the city lift.</> : <>Not clear yet who led: {front.name} is first in {percent(front.leadProbability)} of resamples.</>}
+              </p>
+              <p className="box__note">
+                Confidence {percent(front.leadProbability)} · influencers explain {percent(attribution.cityLiftExplained)} of the differences between cities
+              </p>
+              <ul className="detail-rows">
+                {attribution.influencers.map((i) => (
+                  <li key={i.influencerId}>
+                    <span className="detail-rows__name">{i.name}</span>
+                    <span className="num">{percent(i.liftShare)}</span>
+                    <span className={CONVERSION_PILL[i.conversion].className}>{CONVERSION_PILL[i.conversion].label}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="box__note">Share of the city lift each influencer’s reach explains.</p>
+            </>
+          ) : (
+            <p className="box__note">No per-influencer city data yet, so we can’t split the lift between influencers.</p>
+          )}
+        </article>
+
+        <article className="card box detail detail--accent">
+          <ReplyButton boxName="where to put the next euro" quote={quotes.nextEuro} onReply={onReply} />
+          <p className="box__label">Where to put the next euro</p>
+          <ol className="actions">
+            {actions.map((action) => (
+              <li key={action.kind}>
+                <span className={ACTION_LABEL[action.kind].className}>{ACTION_LABEL[action.kind].label}</span>
+                <span>{action.text}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="box__note">Built from the stored verdict, city lift and influencer shares; nothing here is a new estimate.</p>
+        </article>
+      </div>
+    </div>
+  );
+}

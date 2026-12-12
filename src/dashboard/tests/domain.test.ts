@@ -17,3 +17,41 @@ test("time elapsed ratio is clamped to 0..1", () => {
   assert.equal(calculateTimeElapsedRatio(start, 10, new Date("2026-12-06T00:00:00Z")), 0.5);
   assert.equal(calculateTimeElapsedRatio(start, 10, new Date("2027-01-01T00:00:00Z")), 1);
 });
+
+import { buildNextEuroActions } from "../lib/domain/nextEuro";
+import type { CampaignAttributionView, CityLiftSummary, InfluencerAttribution } from "../lib/contracts";
+
+function city(name: string, liftPercent: number, isConverting: boolean, share: number): CityLiftSummary {
+  return {
+    city: name, country: "RO", tiktokViewsShare: share, totalTiktokViews: 0, extraStreamsPerDay: 0, low: 0, high: 0,
+    liftPercent, isConverting, anomalyDays: 0, method: "test", source: "simulated",
+  };
+}
+
+function person(name: string, conversion: InfluencerAttribution["conversion"], leadProbability = 0): InfluencerAttribution {
+  return {
+    influencerId: name, name, liftShare: 0, low: 0, high: 0, leadProbability, role: "helped", confidence: 0,
+    confidenceLevel: "low", conversion, viewsShareOfCampaign: 0, convertingViewsShare: 0, totalViews: 0,
+    topCities: [], roseWhereMostlyThem: [], flatWhereMostlyThem: [], source: "simulated",
+  };
+}
+
+const cities = [city("Cluj", 37.6, true, 0.18), city("Iasi", 25, true, 0.08), city("Brasov", 19, true, 0.06), city("Constanta", 0.6, false, 0.1), city("Madrid", -1, false, 0.04)];
+const attribution: CampaignAttributionView = {
+  method: "test", cityLiftExplained: 0.8, leaderId: "Ana", leadThreshold: 0.8,
+  influencers: [person("Ana", "converted", 0.86), person("Daria", "converted"), person("Florin", "empty")],
+};
+
+test("next euro: a converting campaign invests in converters, targets the best cities, cuts empty reach", () => {
+  const actions = buildNextEuroActions("scale", cities, attribution);
+  assert.deepEqual(actions.map((a) => a.kind), ["invest", "target", "cut"]);
+  assert.match(actions[0].text, /Ana and Daria: Ana led the city lift \(86% confidence\)/);
+  assert.match(actions[1].text, /Cluj \(\+37\.6%\) and Iasi \(\+25\.0%\)/);
+  assert.match(actions[2].text, /Constanta and Madrid: 14% of the views, no extra streams, and of Florin/);
+});
+
+test("next euro: a campaign without a clear rise holds the budget and invests in nobody", () => {
+  const actions = buildNextEuroActions("stop_change", cities, attribution);
+  assert.equal(actions[0].kind, "hold");
+  assert.ok(!actions.some((a) => a.kind === "invest"));
+});

@@ -1,43 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CampaignGeoLiftView, CityDailyPoint, CityLiftSummary } from "@/lib/contracts";
-import { getGeoLift } from "@/lib/api";
+import type { CityDailyPoint, CityLiftSummary } from "@/lib/contracts";
 import { AttributionPanel } from "./AttributionPanel";
 import { SourceTag } from "./SourceTag";
 import { formatCompact, formatInteger, formatShortDate, formatSigned } from "./format";
-
-type GeoState = { kind: "loading" } | { kind: "hidden" } | { kind: "error" } | { kind: "ready"; geo: CampaignGeoLiftView };
+import type { GeoLiftState } from "./useGeoLift";
 
 const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 1 });
 // A true minus sign for ranges that dip below zero ("−8 to 17"), never a hyphen.
 const plain = (value: number) => (Math.round(value) < 0 ? formatSigned(value) : formatInteger(value));
 const signedPercent = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}%`;
 
-// HACKATHON SHORTCUT: lib/api.ts reports the HTTP status only inside the error message.
-// Proper fix (Job 2): an ApiError with a status field.
-function isNotFound(error: unknown): boolean {
-  return error instanceof Error && /: 404$/.test(error.message);
-}
-
 /** City Geo-Lift (MVP-16): which cities turned TikTok views into streams. Hidden when the campaign has no city data. */
-export function GeoLiftSection({ campaignId }: { campaignId: string }) {
-  const [state, setState] = useState<GeoState>({ kind: "loading" });
-  const [selected, setSelected] = useState<string | null>(null);
-
-  function load() {
-    setState({ kind: "loading" });
-    getGeoLift(campaignId)
-      .then((geo) => {
-        setState(geo.cities.length ? { kind: "ready", geo } : { kind: "hidden" });
-        setSelected(geo.cities[0]?.city ?? null);
-      })
-      .catch((error) => setState(isNotFound(error) ? { kind: "hidden" } : { kind: "error" }));
-  }
-
-  useEffect(load, [campaignId]); // eslint-disable-line react-hooks/exhaustive-deps
+export function GeoLiftSection({ state, onRetry }: { state: GeoLiftState; onRetry: () => void }) {
+  const [picked, setPicked] = useState<string | null>(null);
 
   if (state.kind === "hidden") return null;
+  // The first (best converting) city until the reader picks another.
+  const selected = state.kind === "ready" ? (picked ?? state.geo.cities[0]?.city ?? null) : null;
+  const setSelected = setPicked;
 
   return (
     <section className="section" aria-labelledby="geo-heading">
@@ -56,7 +38,7 @@ export function GeoLiftSection({ campaignId }: { campaignId: string }) {
       {state.kind === "error" && (
         <div className="card geo-error">
           <p>The city data could not load.</p>
-          <button className="btn btn--secondary btn--small" type="button" onClick={load}>Try again</button>
+          <button className="btn btn--secondary btn--small" type="button" onClick={onRetry}>Try again</button>
         </div>
       )}
 
