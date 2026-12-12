@@ -5,6 +5,7 @@ import type {
   InfluencerAttribution,
   InfluencerConversion,
 } from "@/lib/contracts";
+import { ChevronIcon } from "./icons";
 import { SourceTag } from "./SourceTag";
 import { formatCompact } from "./format";
 
@@ -72,9 +73,16 @@ export function AttributionPanel({ attribution }: { attribution: CampaignAttribu
         </div>
       </dl>
 
-      <div className="attr__grid">
+      <div className="attr-list">
+        <div className="attr-row attr-row--head" aria-hidden="true">
+          <span>Influencer</span>
+          <span>Share of the city lift</span>
+          <span>Confidence</span>
+          <span>Telling city</span>
+          <span />
+        </div>
         {attribution.influencers.map((person) => (
-          <InfluencerCard key={person.influencerId} person={person} isLeader={person.influencerId === attribution.leaderId} />
+          <InfluencerRow key={person.influencerId} person={person} isLeader={person.influencerId === attribution.leaderId} />
         ))}
       </div>
 
@@ -86,65 +94,65 @@ export function AttributionPanel({ attribution }: { attribution: CampaignAttribu
   );
 }
 
-function InfluencerCard({ person, isLeader }: { person: InfluencerAttribution; isLeader: boolean }) {
+function tellingCity(person: InfluencerAttribution): { city: string; rose: boolean } | null {
+  if (person.roseWhereMostlyThem[0]) return { city: person.roseWhereMostlyThem[0], rose: true };
+  if (person.flatWhereMostlyThem[0]) return { city: person.flatWhereMostlyThem[0], rose: false };
+  return null;
+}
+
+/** One ranked row; opens to the person's top cities and the evidence behind their share. */
+function InfluencerRow({ person, isLeader }: { person: InfluencerAttribution; isLeader: boolean }) {
   const conversion = CONVERSION_TEXT[person.conversion];
+  const telling = tellingCity(person);
   return (
-    <div className="attr-card" data-leader={isLeader || undefined}>
-      <div className="attr-card__top">
-        <span className="attr-card__name">{person.name}</span>
-        <span className={conversion.className}>{conversion.label}</span>
-      </div>
-
-      <p className="attr-card__share">
-        <span className="num attr-card__big" title="Source: simulated">{percent(person.liftShare)}</span>
-        <span className="muted"> of the city lift</span>
-        {isLeader && <span className="attr-card__role">Led it</span>}
-      </p>
-      <div className="attr-range" aria-hidden="true">
-        <i className="attr-range__band" style={{ left: percent(person.low), width: percent(person.high - person.low) }} />
-        <i className="attr-range__dot" style={{ left: percent(person.liftShare) }} />
-      </div>
-      <p className="attr-card__meta">
-        <span className="attr-conf" data-level={person.confidenceLevel}>{CONFIDENCE_TEXT[person.confidenceLevel]}</span>
-        <span className="muted">
-          {" "}· {percent(person.confidence)} of resamples {ROLE_CLAIM[person.role]} · likely {percent(person.low)} to{" "}
-          {percent(person.high)}
+    <details className="attr-item" data-leader={isLeader || undefined}>
+      <summary className="attr-row">
+        <span className="attr-row__who">
+          <span className="attr-card__name">{person.name}</span>
+          <span className={`${conversion.className} pill--small`}>{conversion.label}</span>
         </span>
-      </p>
-      <p className="attr-card__meta muted">
-        {formatCompact(person.totalViews)} views ({percent(person.viewsShareOfCampaign)} of the campaign),{" "}
-        {percent(person.convertingViewsShare)} of them in cities that converted
-      </p>
+        <span className="attr-row__share">
+          <span className="num attr-row__big" title="Source: simulated">{percent(person.liftShare)}</span>
+          <span className="attr-range" aria-hidden="true">
+            <i className="attr-range__band" style={{ left: percent(person.low), width: percent(person.high - person.low) }} />
+            <i className="attr-range__dot" style={{ left: percent(person.liftShare) }} />
+          </span>
+          <span className="num muted attr-row__range">{percent(person.low)} to {percent(person.high)}</span>
+        </span>
+        <span className="attr-row__conf">
+          <span className="attr-conf" data-level={person.confidenceLevel}>{CONFIDENCE_TEXT[person.confidenceLevel]}</span>
+          <span className="num muted">{percent(person.confidence)}</span>
+        </span>
+        <span className="attr-row__city">
+          {telling ? (
+            <>
+              <span>{telling.city}</span>
+              <span className="muted">{telling.rose ? "rose, mostly theirs" : "flat, mostly theirs"}</span>
+            </>
+          ) : <span className="muted">Shared with others</span>}
+        </span>
+        <span className="chevron" aria-hidden="true"><ChevronIcon /></span>
+      </summary>
 
-      <ul className="attr-cities" aria-label={`Top cities for ${person.name}`}>
-        {person.topCities.map((city) => (
-          <li key={city.city}>
-            <span className="geo-country">{city.country}</span>
-            <span className="attr-cities__name">{city.city}</span>
-            <span className="num muted">{percent(city.viewsShare)}</span>
-            <span className={city.isConverting ? "pill pill--done pill--small" : "pill pill--warn pill--small"}>
-              {city.isConverting ? "Converting" : "Empty views"}
-            </span>
-          </li>
-        ))}
-      </ul>
-
-      {(person.roseWhereMostlyThem.length > 0 || person.flatWhereMostlyThem.length > 0) && (
-        <dl className="attr-evidence">
-          {person.roseWhereMostlyThem.length > 0 && (
-            <div>
-              <dt>Rose where mostly theirs</dt>
-              <dd>{person.roseWhereMostlyThem.join(", ")}</dd>
-            </div>
-          )}
-          {person.flatWhereMostlyThem.length > 0 && (
-            <div>
-              <dt>Flat where mostly theirs</dt>
-              <dd>{person.flatWhereMostlyThem.join(", ")}</dd>
-            </div>
-          )}
-        </dl>
-      )}
-    </div>
+      <div className="attr-item__body">
+        <p className="attr-card__meta muted">
+          {isLeader ? "Led the city lift. " : ""}
+          {percent(person.confidence)} of resamples {ROLE_CLAIM[person.role]}. {formatCompact(person.totalViews)} views (
+          {percent(person.viewsShareOfCampaign)} of the campaign), {percent(person.convertingViewsShare)} of them in cities that converted.
+        </p>
+        <ul className="attr-cities" aria-label={`Top cities for ${person.name}`}>
+          {person.topCities.map((city) => (
+            <li key={city.city}>
+              <span className="geo-country">{city.country}</span>
+              <span className="attr-cities__name">{city.city}</span>
+              <span className="num muted">{percent(city.viewsShare)} of their views</span>
+              <span className={city.isConverting ? "pill pill--done pill--small" : "pill pill--warn pill--small"}>
+                {city.isConverting ? "Converting" : "Empty views"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
   );
 }

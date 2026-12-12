@@ -1,5 +1,9 @@
+"use client";
+
+import { useState } from "react";
 import type { CampaignGeoLiftView, Situation } from "@/lib/contracts";
 import { buildNextEuroActions, type NextEuroKind } from "@/lib/domain/nextEuro";
+import { ChevronIcon } from "./icons";
 import { ReplyButton } from "./ReplyButton";
 import { SourceTag } from "./SourceTag";
 import { formatSigned } from "./format";
@@ -30,6 +34,7 @@ interface VerdictDetailsProps {
 
 /** Behind the verdict: where it converted, who drove it, and where the next euro goes. */
 export function VerdictDetails({ geo, situation, onReply, onSeeCities }: VerdictDetailsProps) {
+  const [showMore, setShowMore] = useState(false);
   const source = geo.cities[0]?.source ?? "simulated";
   const best = geo.cities.filter((c) => c.isConverting).sort((a, b) => b.extraStreamsPerDay - a.extraStreamsPerDay).slice(0, TOP_CITIES);
   const empty = geo.cities.filter((c) => !c.isConverting);
@@ -48,8 +53,29 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
 
   return (
     <div className="details">
-      <h3 className="details__title">Behind the verdict</h3>
-      <div className="details__grid">
+        <article className="card box detail detail--accent next-euro">
+        <ReplyButton boxName="where to put the next euro" quote={quotes.nextEuro} onReply={onReply} />
+        <p className="box__label">Where to put the next euro</p>
+        <ol className="actions actions--row">
+          {actions.map((action) => (
+            <li key={action.kind}>
+              <span className={ACTION_LABEL[action.kind].className}>{ACTION_LABEL[action.kind].label}</span>
+              <span>{action.text}</span>
+            </li>
+          ))}
+        </ol>
+        <p className="box__note">Built from the stored verdict, city lift and influencer shares; nothing here is a new estimate.</p>
+      </article>
+
+      <button
+        type="button" className="btn btn--secondary btn--small details__toggle"
+        aria-expanded={showMore} aria-controls="verdict-more" onClick={() => setShowMore((open) => !open)}
+      >
+        {showMore ? "Show less" : "See more: where it worked and who drove it"}
+        <span className="chevron" aria-hidden="true"><ChevronIcon /></span>
+      </button>
+
+      <div id="verdict-more" className="details__grid" hidden={!showMore}>
         <article className="card box detail">
           <ReplyButton boxName="where it worked" quote={quotes.cities} onReply={onReply} />
           <p className="box__label">Where it worked<SourceTag source={source} /></p>
@@ -101,19 +127,6 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
           )}
         </article>
 
-        <article className="card box detail detail--accent">
-          <ReplyButton boxName="where to put the next euro" quote={quotes.nextEuro} onReply={onReply} />
-          <p className="box__label">Where to put the next euro</p>
-          <ol className="actions">
-            {actions.map((action) => (
-              <li key={action.kind}>
-                <span className={ACTION_LABEL[action.kind].className}>{ACTION_LABEL[action.kind].label}</span>
-                <span>{action.text}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="box__note">Built from the stored verdict, city lift and influencer shares; nothing here is a new estimate.</p>
-        </article>
       </div>
     </div>
   );
