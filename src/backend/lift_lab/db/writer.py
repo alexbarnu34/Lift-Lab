@@ -10,9 +10,10 @@ from typing import Any, Iterable
 
 import psycopg
 
+from lift_lab.analysis.attribution import InfluencerLiftShareResult
 from lift_lab.analysis.geolift import CityDailyEstimate, CityLiftSummaryResult
 from lift_lab.config import read_database_url
-from lift_lab.ports import DailySoundUsageRow, DailyStreamRow, VideoSnapshotRow
+from lift_lab.ports import DailySoundUsageRow, DailyStreamRow, VideoCityViewRow, VideoSnapshotRow
 
 
 def new_id() -> str:
@@ -416,6 +417,50 @@ class DatabaseWriter:
                         r.lift_percent,
                         r.is_converting,
                         r.anomaly_days,
+                        r.method,
+                        r.source,
+                        ts,
+                    )
+                    for r in rows
+                ],
+            )
+
+    def insert_video_city_views(self, video_id: str, rows: Iterable[VideoCityViewRow]) -> None:
+        with self._connection.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO video_city_daily_view (video_id, city, country, date, views, source) "
+                "VALUES (%s, %s, %s, %s, %s, %s::data_source) "
+                "ON CONFLICT (video_id, city, date) DO UPDATE SET "
+                "country = EXCLUDED.country, views = EXCLUDED.views, source = EXCLUDED.source",
+                [(video_id, r.city, r.country, r.day, r.views, r.source) for r in rows],
+            )
+
+    def clear_influencer_lift_shares(self, campaign_id: str) -> None:
+        self._execute("DELETE FROM influencer_lift_share WHERE campaign_id = %s", (campaign_id,))
+
+    def insert_influencer_lift_shares(
+        self,
+        campaign_id: str,
+        rows: Iterable[InfluencerLiftShareResult],
+        computed_at: datetime | None = None,
+    ) -> None:
+        ts = computed_at or datetime.utcnow()
+        with self._connection.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO influencer_lift_share (id, campaign_id, influencer_id, lift_share, low, high, "
+                "lead_probability, converting_views_share, total_views, method, source, computed_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::data_source, %s)",
+                [
+                    (
+                        new_id(),
+                        campaign_id,
+                        r.influencer_id,
+                        r.lift_share,
+                        r.low,
+                        r.high,
+                        r.lead_probability,
+                        r.converting_views_share,
+                        r.total_views,
                         r.method,
                         r.source,
                         ts,

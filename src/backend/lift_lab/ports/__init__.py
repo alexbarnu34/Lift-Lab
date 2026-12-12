@@ -11,6 +11,8 @@ from lift_lab.ports.sources import (
     DailyStreamRow,
     SoundUsageSource,
     StreamSource,
+    VideoCityViewRow,
+    VideoCityViewsSource,
     VideoSnapshotRow,
     VideoStatsSource,
 )
@@ -24,4 +26,6 @@ __all__ = [
     "StreamSource",
     "SoundUsageSource",
     "VideoStatsSource",
+    "VideoCityViewRow",
+    "VideoCityViewsSource",
 ]

@@ -221,3 +221,52 @@ def test_geolift_ml_separates_converting_cities_from_empty_views_on_daily_panel(
     expected_days = (finished.analysis_end - DATA_START).days + 1
     assert analysis.geolift.total_panel_observations == 10 * expected_days
     assert any(row.is_anomaly for row in analysis.geolift.daily_rows)
+
+
+def _city(name: str, extra: float, low: float, high: float):
+    from lift_lab.analysis.geolift import CityLiftSummaryResult
+
+    return CityLiftSummaryResult(
+        city=name, country="RO", tiktok_views_share=0.1, total_tiktok_views=0, extra_streams_per_day=extra,
+        low=low, high=high, lift_percent=0.0, is_converting=low > 0, anomaly_days=0, method="test", source="simulated",
+    )
+
+
+def test_attribution_credits_the_influencer_seen_where_only_they_reached_and_streams_rose():
+    """Cluj rose and both were seen there; Timisoara rose and only Ana was seen; Constanta saw Bogdan, no rise."""
+    from lift_lab.analysis.attribution import attribute_city_lift
+    from lift_lab.ports import VideoCityViewRow
+
+    views = {  # city -> (Ana views, Bogdan views)
+        "Cluj-Napoca": (10_000, 10_000), "Timisoara": (8_000, 300), "Constanta": (1_000, 9_000),
+        "Iasi": (4_000, 3_500), "Brasov": (3_000, 2_800),
+    }
+    rate_ana, rate_bogdan = 0.03, 0.002  # planted truth: Ana's views turn into streams, Bogdan's barely
+    cities = []
+    rows = []
+    for name, (ana, bogdan) in views.items():
+        extra = 0.0 if name == "Constanta" else rate_ana * ana + rate_bogdan * bogdan
+        cities.append(_city(name, extra, extra * 0.8 - (5 if extra == 0 else 0), extra * 1.2 + (5 if extra == 0 else 0)))
+        rows.append(VideoCityViewRow("video_ana", name, "RO", date(2026, 11, 5), ana, "simulated"))
+        rows.append(VideoCityViewRow("video_bogdan", name, "RO", date(2026, 11, 5), bogdan, "simulated"))
+
+    shares = {r.influencer_id: r for r in attribute_city_lift(cities, rows, {"video_ana": "ana", "video_bogdan": "bogdan"})}
+    assert shares["ana"].lift_share > 0.8
+    assert shares["ana"].low > 0.5
+    assert shares["bogdan"].lift_share < 0.2
+    assert abs(shares["ana"].lift_share + shares["bogdan"].lift_share - 1.0) < 1e-3
+    assert shares["ana"].converting_views_share > shares["bogdan"].converting_views_share
+
+
+def test_demo_attribution_recovers_planted_ana_story():
+    from lift_lab.jobs.demo_dataset import analyse_demo_campaign, build_demo_dataset
+
+    dataset = build_demo_dataset()
+    finished = dataset.campaigns[0]
+    analysis = analyse_demo_campaign(dataset, finished)
+    assert analysis.attribution is not None
+    names = {p.id: p.email for p in dataset.influencers}
+    leader = analysis.attribution[0]
+    assert names[leader.influencer_id] == "ana@example.test"
+    assert leader.low > 0.3
+    assert all(r.source == "simulated" for r in analysis.attribution)

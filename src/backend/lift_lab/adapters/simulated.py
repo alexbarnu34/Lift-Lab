@@ -21,6 +21,8 @@ from lift_lab.ports import (
     DailyStreamRow,
     SoundUsageSource,
     StreamSource,
+    VideoCityViewRow,
+    VideoCityViewsSource,
     VideoSnapshotRow,
     VideoStatsSource,
 )
@@ -219,20 +221,81 @@ DEFAULT_DEMO_CITIES: tuple[CitySpec, ...] = (
 )
 
 
-def daily_views_from_snapshots(snapshots: Iterable[VideoSnapshotRow]) -> dict[date, int]:
-    """Convert cumulative video snapshots into total daily incremental TikTok views across a campaign."""
+def daily_views_per_video(snapshots: Iterable[VideoSnapshotRow]) -> dict[str, dict[date, int]]:
+    """Convert cumulative snapshots into each video's daily incremental TikTok views."""
     by_video: dict[str, list[VideoSnapshotRow]] = defaultdict(list)
     for snap in snapshots:
         by_video[snap.tiktok_video_id].append(snap)
-    daily_totals: dict[date, int] = defaultdict(int)
-    for video_snapshots in by_video.values():
-        ordered = sorted(video_snapshots, key=lambda s: s.captured_at)
+    per_video: dict[str, dict[date, int]] = {}
+    for video_id, video_snapshots in by_video.items():
+        daily: dict[date, int] = defaultdict(int)
         previous_views = 0
-        for snap in ordered:
-            delta = max(0, snap.views - previous_views)
-            daily_totals[snap.captured_at.date()] += delta
+        for snap in sorted(video_snapshots, key=lambda s: s.captured_at):
+            daily[snap.captured_at.date()] += max(0, snap.views - previous_views)
             previous_views = snap.views
+        per_video[video_id] = dict(daily)
+    return per_video
+
+
+def daily_views_from_snapshots(snapshots: Iterable[VideoSnapshotRow]) -> dict[date, int]:
+    """Convert cumulative video snapshots into total daily incremental TikTok views across a campaign."""
+    daily_totals: dict[date, int] = defaultdict(int)
+    for daily in daily_views_per_video(snapshots).values():
+        for day, views in daily.items():
+            daily_totals[day] += views
     return dict(daily_totals)
+
+
+def sum_city_views_by_day(rows: Iterable[VideoCityViewRow]) -> dict[date, dict[str, int]]:
+    """Sum every video's city views into one campaign total per city and day."""
+    totals: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for row in rows:
+        totals[row.day][row.city] += row.views
+    return {day: dict(cities) for day, cities in totals.items()}
+
+
+class SimulatedVideoCityViewsSource(VideoCityViewsSource):
+    """Splits each video's daily views across cities by that video's own audience profile (MVP-17).
+
+    A profile multiplies each city's typical TikTok share, so two creators can reach different cities
+    with the same song: the pattern the cross-city attribution has to recover.
+    """
+
+    def __init__(
+        self,
+        daily_views_by_video: dict[str, dict[date, int]],
+        audience_by_video: dict[str, dict[str, float]] | None = None,
+        cities: Sequence[CitySpec] = (),
+        seed: int = 0,
+    ) -> None:
+        self._daily_views = daily_views_by_video
+        self._audience = audience_by_video or {}
+        self._cities = tuple(cities) or DEFAULT_DEMO_CITIES
+        self._seed = seed
+
+    def fetch_video_city_views(self, tiktok_video_ids: list[str], start: date, end: date) -> list[VideoCityViewRow]:
+        rows: list[VideoCityViewRow] = []
+        for video_id in tiktok_video_ids:
+            if video_id not in self._daily_views:
+                raise KeyError(f"No simulated daily views for video {video_id!r}")
+            for day in _days(start, end):
+                total = self._daily_views[video_id].get(day, 0)
+                if total <= 0:
+                    continue  # no views that day: no rows, never zero-filled
+                for spec, views in zip(self._cities, self._split(video_id, day, total)):
+                    rows.append(VideoCityViewRow(video_id, spec.city, spec.country, day, views, "simulated"))
+        return rows
+
+    def _split(self, video_id: str, day: date, total: int) -> list[int]:
+        profile = self._audience.get(video_id, {})
+        weights = [
+            spec.base_tiktok_share
+            * profile.get(spec.city, 1.0)
+            * _noise(self._seed + 17, f"videocity:{video_id}:{spec.city}", day, 0.18)
+            for spec in self._cities
+        ]
+        weight_sum = sum(weights)
+        return [round(total * w / weight_sum) for w in weights]
 
 
 from typing import Iterable
@@ -253,9 +316,12 @@ class SimulatedCityPanelSource(CityPanelSource):
         noise: float = 0.045,
         weekly_amplitude: float = 0.10,
         seed: int = 0,
+        city_views_by_song: dict[str, dict[date, dict[str, int]]] | None = None,
     ) -> None:
         self._baselines = song_baselines
         self._daily_views = daily_tiktok_views_by_song
+        # When per-video city views exist, a city's views are the sum of its videos' views (MVP-17).
+        self._city_views = city_views_by_song or {}
         self._cities = tuple(cities)
         self._noise = noise
         self._weekly_amplitude = weekly_amplitude
@@ -270,7 +336,16 @@ class SimulatedCityPanelSource(CityPanelSource):
 
         shares_by_day: dict[date, dict[str, float]] = {}
         city_views_by_day: dict[date, dict[str, int]] = {}
+        song_city_views = self._city_views.get(song_key)
         for day in all_days:
+            if song_city_views is not None:
+                day_views = {spec.city: song_city_views.get(day, {}).get(spec.city, 0) for spec in self._cities}
+                day_total = sum(day_views.values())
+                shares_by_day[day] = {
+                    city: (views / day_total if day_total else 0.0) for city, views in day_views.items()
+                }
+                city_views_by_day[day] = day_views
+                continue
             total_views = song_views_by_day.get(day, 0)
             raw_weights = {
                 spec.city: spec.base_tiktok_share * _noise(self._seed + 17, f"share:{song_key}:{spec.city}", day, 0.18)

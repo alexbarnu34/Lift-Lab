@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 from datetime import datetime
 
 from lift_lab.config import DEFAULT_DEMO_LABEL, read_demo_email, read_demo_password_hash
@@ -19,6 +20,7 @@ from lift_lab.jobs.demo_dataset import (
 from lift_lab.jobs.run_analysis import (
     AnalysisResult,
     save_analysis,
+    save_attribution,
     save_geolift,
     save_lift_and_verdict,
     save_waves,
@@ -95,18 +97,29 @@ def write_dataset(
             )
             video_ids[video.tiktok_video_id] = stored_vid
             writer.insert_snapshots(stored_vid, dataset.snapshots[video.tiktok_video_id])
+            writer.insert_video_city_views(stored_vid, dataset.video_city_rows[video.tiktok_video_id])
+
+        result = _with_stored_influencer_ids(results[campaign.id], influencer_id_map)
 
         if campaign.is_finished:
-            save_waves(writer, campaign.id, video_ids, results[campaign.id])
+            save_waves(writer, campaign.id, video_ids, result)
             if midpoint_results and campaign.id in midpoint_results:
                 mid_dt = datetime.combine(campaign.midpoint, datetime.min.time())
                 save_lift_and_verdict(writer, campaign.id, midpoint_results[campaign.id], "intermediate", mid_dt)
             end_dt = datetime.combine(campaign.end, datetime.min.time())
             save_lift_and_verdict(writer, campaign.id, results[campaign.id], "final", end_dt)
-            save_geolift(writer, campaign.id, results[campaign.id].geolift, computed_at=end_dt)
+            save_geolift(writer, campaign.id, result.geolift, computed_at=end_dt)
+            save_attribution(writer, campaign.id, result.attribution, computed_at=end_dt)
         else:
             now_dt = datetime.combine(DATA_END, datetime.min.time())
-            save_analysis(writer, campaign.id, video_ids, results[campaign.id], "intermediate", computed_at=now_dt)
+            save_analysis(writer, campaign.id, video_ids, result, "intermediate", computed_at=now_dt)
+
+
+def _with_stored_influencer_ids(result: AnalysisResult, id_map: dict[str, str]) -> AnalysisResult:
+    # An influencer that already existed keeps its stored id, so the attribution rows must point at it.
+    if not result.attribution:
+        return result
+    return replace(result, attribution=[replace(a, influencer_id=id_map[a.influencer_id]) for a in result.attribution])
 
 
 def format_summary(dataset: DemoDataset, results: dict[str, AnalysisResult]) -> str:

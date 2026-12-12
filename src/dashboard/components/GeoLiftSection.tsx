@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CampaignGeoLiftView, CityDailyPoint, CityLiftSummary } from "@/lib/contracts";
 import { getGeoLift } from "@/lib/api";
+import { AttributionPanel } from "./AttributionPanel";
 import { SourceTag } from "./SourceTag";
 import { formatCompact, formatInteger, formatShortDate, formatSigned } from "./format";
 
@@ -68,6 +69,7 @@ export function GeoLiftSection({ campaignId }: { campaignId: string }) {
               days={state.geo.dailyByCity[selected] ?? []}
               campaignStart={state.geo.campaignStart}
             />
+            {state.geo.attribution && <AttributionPanel attribution={state.geo.attribution} />}
           </div>
           <p className="note muted geo-note">{state.geo.productionSourcesNote}</p>
         </>

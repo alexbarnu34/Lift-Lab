@@ -55,6 +55,17 @@ class DailyCityInputRow:
     source: DataSource
 
 
+@dataclass(frozen=True)
+class VideoCityViewRow:
+    """Views one campaign video got from one city on one day (the creator's audience by location)."""
+    tiktok_video_id: str
+    city: str
+    country: str
+    day: date
+    views: int
+    source: DataSource
+
+
 class StreamSource(ABC):
     @abstractmethod
     def fetch_daily_streams(self, song_key: str, start: date, end: date) -> list[DailyStreamRow]:
@@ -77,3 +88,13 @@ class CityPanelSource(ABC):
     @abstractmethod
     def fetch_daily_city_panel(self, song_key: str, start: date, end: date) -> list[DailyCityInputRow]:
         """Daily city-level Spotify streams and TikTok location view shares/counts between start and end."""
+
+
+class VideoCityViewsSource(ABC):
+    @abstractmethod
+    def fetch_video_city_views(self, tiktok_video_ids: list[str], start: date, end: date) -> list[VideoCityViewRow]:
+        """Daily views per city for each given video between start and end (inclusive).
+
+        HACKATHON SHORTCUT: only a simulated adapter exists. Proper fix: an adapter on an official
+        TikTok source of per-video audience locations, once its endpoint and terms are confirmed.
+        """

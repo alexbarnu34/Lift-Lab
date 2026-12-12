@@ -1,13 +1,19 @@
 """Reads stored rows from the tables Prisma owns for analysis and chatbot summary export."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
 import psycopg
 
-from lift_lab.ports.sources import DailyCityInputRow, DailyStreamRow, DataSource, VideoSnapshotRow
+from lift_lab.ports.sources import (
+    DailyCityInputRow,
+    DailyStreamRow,
+    DataSource,
+    VideoCityViewRow,
+    VideoSnapshotRow,
+)
 
 
 class CampaignNotFoundError(LookupError):
@@ -27,6 +33,8 @@ class CampaignAnalysisInputs:
     snapshots: list[VideoSnapshotRow]
     video_ids: dict[str, str]  # tiktok_video_id -> video.id
     city_rows: list[DailyCityInputRow]
+    video_city_rows: list[VideoCityViewRow] = field(default_factory=list)
+    influencer_by_video: dict[str, str] = field(default_factory=dict)  # tiktok_video_id -> influencer.id
 
 
 class DatabaseReader:
@@ -59,10 +67,12 @@ class DatabaseReader:
             weak_flags = [flag for _, flag in controls]
 
             cursor.execute(
-                "SELECT id, tiktok_video_id FROM video WHERE campaign_id = %s ORDER BY id",
+                "SELECT id, tiktok_video_id, influencer_id FROM video WHERE campaign_id = %s ORDER BY id",
                 (campaign_id,),
             )
-            video_ids = {str(tiktok_id): str(vid) for vid, tiktok_id in cursor.fetchall()}
+            video_rows = cursor.fetchall()
+            video_ids = {str(tiktok_id): str(vid) for vid, tiktok_id, _ in video_rows}
+            influencer_by_video = {str(tiktok_id): str(person) for _, tiktok_id, person in video_rows}
 
             end_dt = datetime.combine(end_day, datetime.max.time())
             cursor.execute(
@@ -86,6 +96,7 @@ class DatabaseReader:
                 for row in cursor.fetchall()
             ]
             city_rows = self._read_city_rows_for_campaign(cursor, str(campaign_id), str(song_id), end_day)
+            video_city_rows = self._read_video_city_views(cursor, str(campaign_id), end_day)
 
         return CampaignAnalysisInputs(
             campaign_id=str(campaign_id),
@@ -99,6 +110,8 @@ class DatabaseReader:
             snapshots=snapshots,
             video_ids=video_ids,
             city_rows=city_rows,
+            video_city_rows=video_city_rows,
+            influencer_by_video=influencer_by_video,
         )
 
     def read_stored_campaign_summary(self, campaign_id: str, reference_day: date | None = None) -> dict[str, Any]:
@@ -195,6 +208,26 @@ class DatabaseReader:
                 tiktok_views_share=float(row[4]),
                 tiktok_views=int(row[5]),
                 source=_as_source(str(row[6])),
+            )
+            for row in cursor.fetchall()
+        ]
+
+    @staticmethod
+    def _read_video_city_views(cursor: psycopg.Cursor, campaign_id: str, end_day: date) -> list[VideoCityViewRow]:
+        cursor.execute(
+            "SELECT v.tiktok_video_id, vc.city, vc.country, vc.date, vc.views, vc.source::text "
+            "FROM video_city_daily_view vc JOIN video v ON v.id = vc.video_id "
+            "WHERE v.campaign_id = %s AND vc.date <= %s ORDER BY vc.date ASC",
+            (campaign_id, end_day),
+        )
+        return [
+            VideoCityViewRow(
+                tiktok_video_id=str(row[0]),
+                city=str(row[1]),
+                country=str(row[2]),
+                day=row[3],
+                views=int(row[4]),
+                source=_as_source(str(row[5])),
             )
             for row in cursor.fetchall()
         ]

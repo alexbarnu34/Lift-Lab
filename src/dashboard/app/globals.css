@@ -571,6 +571,30 @@ details[open] > summary .chevron { transform: rotate(180deg); }
   .geo-row > :nth-child(2), .geo-row > .geo-col--lift { display: none; }
 }
 
+/* ---------- who drove the city lift (MVP-17) ---------- */
+.pill--small { min-height: 20px; padding: 0 var(--s-2); font-size: 11px; }
+.attr { display: grid; gap: var(--s-5); }
+.attr__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-4); }
+.attr__title { font-size: var(--t-h3); }
+.attr__lede { margin-top: 4px; max-width: 64ch; }
+.attr__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--s-4); }
+.attr-card { display: grid; gap: var(--s-3); align-content: start; padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-md); }
+.attr-card[data-leader] { border-color: var(--p-ink); box-shadow: inset 3px 0 0 var(--p-ink); }
+.attr-card__top { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); }
+.attr-card__name { font-weight: 600; }
+.attr-card__big { font-size: 32px; font-weight: 600; letter-spacing: -0.02em; }
+.attr-card__meta { font-size: var(--t-label); }
+.attr-range { position: relative; height: 12px; }
+.attr-range::before { content: ""; position: absolute; inset: 5px 0; border-radius: 1px; background: var(--line); }
+.attr-range__band { position: absolute; top: 3px; height: 6px; border-radius: 3px; background: color-mix(in oklch, var(--p-ink) 30%, transparent); }
+.attr-range__dot { position: absolute; top: 0; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--p-ink); }
+.attr-cities { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); font-size: var(--t-small); }
+.attr-cities li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--s-3); }
+.attr-cities__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attr-evidence { display: grid; gap: var(--s-2); margin: 0; padding-top: var(--s-3); border-top: 1px solid var(--line); font-size: var(--t-small); }
+.attr-evidence dt { font-size: var(--t-label); color: var(--p-muted); }
+.attr-evidence dd { margin: 0; font-weight: 500; }
+
 /* ---------- loading ---------- */
 .skeleton { background: var(--p-surface); border-radius: var(--r-md); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }

@@ -166,6 +166,43 @@ export interface CampaignGeoLiftView {
   cities: CityLiftSummary[];
   dailyByCity: Record<string, CityDailyPoint[]>;
   productionSourcesNote: string;
+  /** Which influencer's city reach lines up with where the city lift happened (MVP-17). */
+  attribution: CampaignAttributionView | null;
+}
+
+/** One city in one influencer's reach: how much of their views it holds and how much of the city's views were theirs. */
+export interface InfluencerCityReach {
+  city: string;
+  country: string;
+  viewsShare: number;     // 0..1 of this influencer's campaign views
+  shareOfCity: number;    // 0..1 of the city's campaign views that were this influencer's
+  isConverting: boolean;
+}
+
+/** A share of the campaign's city lift with a range: never a stream count per clip or per person. */
+export interface InfluencerAttribution {
+  influencerId: string;
+  name: string;
+  liftShare: number;            // 0..1
+  low: number;
+  high: number;
+  leadProbability: number;      // 0..1 of resamples where this influencer explains the most
+  convertingViewsShare: number; // 0..1 of their views seen in cities that converted
+  totalViews: number;
+  topCities: InfluencerCityReach[];
+  /** Converting cities where most views were theirs: the cities that tell influencers apart. */
+  roseWhereMostlyThem: string[];
+  /** Cities that did not convert although most views there were theirs. */
+  flatWhereMostlyThem: string[];
+  source: DataSource;
+}
+
+export interface CampaignAttributionView {
+  method: string;
+  /** Set when one influencer leads in at least ATTRIBUTION_LEAD_THRESHOLD of the resamples. */
+  leaderId: string | null;
+  leadThreshold: number;
+  influencers: InfluencerAttribution[];
 }
 
 export const TIKTOK_FIELDS_WE_READ = [
