@@ -32,6 +32,9 @@ export interface CampaignListItem {
   isSeeded: boolean;
 }
 
+// ---------- one campaign (GET /api/campaigns/[id]) ----------
+export type CampaignDetail = CampaignListItem & { hashtag: string };
+
 // ---------- create campaign (POST /api/campaigns) ----------
 export interface CreateCampaignRequest {
   title: string;
