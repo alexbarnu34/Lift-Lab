@@ -1,11 +1,15 @@
 import type { ChatTurn } from "@/lib/ai/campaignExplainer";
+import { getCampaign } from "@/lib/campaigns";
+import type { ChatThreadSummary, ChatThreadView } from "@/lib/contracts";
 import { db } from "@/lib/db";
+import { NotFoundError } from "@/lib/errors";
 
 /** Owner: Job 4. Saves the chatbot conversations (ChatThread + ChatMessage) so the sidebar can list them (1.13). */
 
-export class ChatThreadNotFoundError extends Error {
+/** A NotFoundError, so Job 2's toErrorResponse answers 404. */
+export class ChatThreadNotFoundError extends NotFoundError {
   constructor(threadId: string) {
-    super(`Chat thread not found for this campaign: ${threadId}`);
+    super(`Chat thread not found: ${threadId}`);
     this.name = "ChatThreadNotFoundError";
   }
 }
@@ -53,4 +57,42 @@ export class DatabaseChatHistory implements ChatHistory {
 function toThreadTitle(question: string): string {
   const oneLine = question.replace(/\s+/g, " ").trim();
   return oneLine.length <= THREAD_TITLE_LENGTH ? oneLine : `${oneLine.slice(0, THREAD_TITLE_LENGTH - 1)}…`;
+}
+
+// ---------- reading the history back for the label (sidebar list + reopening a chat) ----------
+
+/** The campaign's chats, newest first. Only the owner's campaigns: another label's id answers "not found". */
+export async function listChatThreads(ownerId: string, campaignId: string): Promise<ChatThreadSummary[]> {
+  await getCampaign(ownerId, campaignId);
+  const threads = await db.chatThread.findMany({
+    where: { campaignId },
+    orderBy: { createdAt: "desc" },
+    include: { _count: { select: { messages: true } } },
+  });
+  return threads.map((thread) => ({
+    id: thread.id,
+    title: thread.title,
+    createdAt: thread.createdAt.toISOString(),
+    messageCount: thread._count.messages,
+  }));
+}
+
+export async function getChatThread(ownerId: string, threadId: string): Promise<ChatThreadView> {
+  const thread = await db.chatThread.findFirst({
+    where: { id: threadId, campaign: { ownerId } },
+    include: { messages: { orderBy: { createdAt: "asc" } } },
+  });
+  if (!thread) throw new ChatThreadNotFoundError(threadId);
+  return {
+    id: thread.id,
+    campaignId: thread.campaignId,
+    title: thread.title,
+    createdAt: thread.createdAt.toISOString(),
+    messages: thread.messages.map((message) => ({
+      role: message.role,
+      content: message.content,
+      quotedVerdictBox: message.quotedVerdictBox,
+      createdAt: message.createdAt.toISOString(),
+    })),
+  };
 }

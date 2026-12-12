@@ -1,6 +1,7 @@
 # System Design — Lift Lab MVP
 
 > Updated 12 Dec 2026 for MVP-13 to MVP-15: the authoritative data model and layout are in /CLAUDE.md.
+> Section 3a (API contracts, chatbot and chat history) added 12 Dec 2026 by Job 4.
 
 - **Author:** Alex
 
@@ -40,6 +41,53 @@ doc/              this folder
 | `LiftEstimate` | campaignId, extraStreamsPerDay, low, high, method, computedAt | US-04 |
 | `TimingCheck` | waveId, result (followed, came_first, no_change) | US-05 |
 | `Decision` | campaignId, situation (boost, stop_change, scale, cut), reason | US-06 |
+| `ChatThread` | id, campaignId, title, createdAt | One chatbot conversation about one campaign. `title` = the first question (max 60 chars). Table `chat_thread`, deleted with its campaign. |
+| `ChatMessage` | id, threadId, role (user, assistant), content, quotedVerdictBox?, createdAt | Every question and answer, ordered by createdAt. `quotedVerdictBox` = text of the verdict box the label replied to. Table `chat_message`, deleted with its thread. |
+
+The chat tables already exist in `schema.prisma` (init migration); chat history needs **no schema change**. Only Job 4's code writes them (`lib/ai/chatHistory.ts`).
+
+## 3a. API Contracts (`src/dashboard/lib/contracts.ts`)
+The TypeScript types in `lib/contracts.ts` are the contract between the screens (Job 1), the platform routes (Job 2) and the integrations (Job 4). Change them only after telling the team. Every route answers errors as `{ "error": string }` with 400 (bad request), 401 (not logged in), 404 (not found or another label's data) or 409 (conflict).
+
+| Route | Method | Request | Response | Owner |
+| :--- | :--- | :--- | :--- | :--- |
+| `/api/auth/login` | POST | `LoginRequest` | `SessionUser` | Job 2 |
+| `/api/auth/logout` | POST | | `{ ok: true }` | Job 2 |
+| `/api/campaigns` | GET | | `CampaignListItem[]` | Job 2 |
+| `/api/campaigns` | POST | `CreateCampaignRequest` | `CreateCampaignResponse` | Job 2 |
+| `/api/campaigns/[id]` | GET | | `CampaignDetail` | Job 2 |
+| `/api/campaigns/[id]/dashboard` | GET | | `CampaignDashboard` | Job 2 |
+| `/api/campaigns/[id]/verdict?kind=intermediate\|final` | GET | | `VerdictView` | Job 2 |
+| `/api/invite/[token]` | GET | | `InviteInfo` (public, no login) | Job 2 |
+| `/api/tiktok/login?token=` | GET | invite token | redirect to TikTok | Job 4 |
+| `/api/tiktok/callback` | GET | TikTok's `code`, `state` | redirect to `/invite/[token]/joined` | Job 4 |
+| `/api/chat` | POST | `ChatRequest` | `ChatResponse` | Job 4 |
+| `/api/chat/threads?campaignId=` | GET | | `ChatThreadSummary[]` | Job 4 |
+| `/api/chat/threads/[threadId]` | GET | | `ChatThreadView` | Job 4 |
+
+### Chatbot and chat history (Job 4)
+```ts
+// POST /api/chat: ask a question about one campaign. Omit threadId to start a new chat.
+interface ChatRequest {
+  campaignId: string;
+  threadId?: string;          // continue an existing chat (from ChatResponse or ChatThreadSummary)
+  message: string;            // max 2,000 characters
+  quotedVerdictBox?: string;  // text of the verdict box the label clicked "reply" on
+}
+interface ChatResponse { threadId: string; answer: string; usedSimulatedData: boolean }
+
+// GET /api/chat/threads?campaignId=…: the campaign's past chats for the sidebar, newest first.
+interface ChatThreadSummary { id: string; title: string; createdAt: string; messageCount: number }
+
+// GET /api/chat/threads/[threadId]: one chat with all its messages, oldest first, to reopen it in the chat panel.
+interface ChatMessageView { role: "user" | "assistant"; content: string; quotedVerdictBox: string | null; createdAt: string }
+interface ChatThreadView { id: string; campaignId: string; title: string; createdAt: string; messages: ChatMessageView[] }
+```
+- **Flow:** the chat panel sends `ChatRequest`, keeps the returned `threadId` and sends it with the next question. The sidebar lists `getChatThreads(campaignId)`; clicking one loads `getChatThread(threadId)` into the panel, and the next question continues that thread. Client helpers: `lib/api.ts` (`sendChat`, `getChatThreads`, `getChatThread`).
+- **Saving:** `POST /api/chat` stores the question (with `quotedVerdictBox`) and the answer as two `ChatMessage` rows; the first question creates the `ChatThread`. Earlier messages of the thread are sent back to the model so follow-up questions keep their context.
+- **Access:** all three routes need a logged-in label and only reach that label's campaigns; anything else answers 404.
+- **What the model sees:** `CampaignSummaryForAI`, built from the same readers as the dashboard and verdict routes (`getCampaignDashboard`, `getLatestVerdict`), so the chatbot only repeats numbers the label already sees. It never computes numbers, names every source and says when data is simulated.
+- **Model:** Claude via `LLM_API_KEY` (optional `LLM_MODEL`, default `claude-opus-5-5`). Without a key the route answers with a labelled offline fake.
 
 ## 4. Lift Method
 1. **Baseline:** daily streams of the campaign song and of the control songs in the days before the campaign.
