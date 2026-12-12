@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { ConflictError } from "@/lib/errors";
+import { markInviteJoined } from "@/lib/invites";
 import { exchangeCode, listVideosSince, readTikTokConfig, type TikTokToken } from "../_lib/tiktokClient";
 import { finishPendingLogin, OAuthStateError } from "../_lib/oauthState";
 import { saveVideoStats, selectCampaignVideos } from "../_lib/videoStats";
 
 /**
  * GET /api/tiktok/callback (Job 4): TikTok redirects here after the influencer approves (or cancels).
- * Trades the code for a token, links the TikTok account to the invite, then stores the stats of the
+ * Trades the code for a token, marks the invite as joined, then stores the stats of the
  * influencer's videos that carry the campaign hashtag. The access token is used once and never stored.
  */
 export async function GET(request: Request) {
@@ -38,12 +40,14 @@ export async function GET(request: Request) {
     });
     if (!invite) return NextResponse.redirect(invitePage("?error=unknown_invite"));
 
-    await db.influencer.update({ where: { id: invite.influencerId }, data: { tiktokOpenId: token.openId } });
-    // TODO(Job2): mark this CampaignInfluencer as joined (status + joinedAt) with Job 2's invite helper (task 2.6).
+    // Job 2's helper links the TikTok account and marks the invite as joined (safe to call twice).
+    await markInviteJoined(inviteToken, { openId: token.openId });
 
     await importVideoStats(token, invite.campaign, invite.influencerId);
     return NextResponse.redirect(invitePage("/joined"));
   } catch (error) {
+    // The same TikTok account was already used with a different invite email.
+    if (error instanceof ConflictError) return NextResponse.redirect(invitePage("?error=tiktok_account_in_use"));
     console.error("TikTok callback failed", error);
     return NextResponse.redirect(invitePage("?error=tiktok_failed"));
   }
