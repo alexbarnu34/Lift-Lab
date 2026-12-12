@@ -1,12 +1,15 @@
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { Sidebar } from "@/components/Sidebar";
+import { getSessionUser } from "@/lib/auth";
 
-// TODO(Job1): redirect to /login when there is no session.
-export default function CampaignsLayout({ children }: { children: ReactNode }) {
+export default async function CampaignsLayout({ children }: { children: ReactNode }) {
+  const user = await getSessionUser();
+  if (!user) redirect("/login");
   return (
-    <div className="shell">
-      <Sidebar />
-      <main>{children}</main>
+    <div className="app">
+      <Sidebar user={user} />
+      <main className="main" id="top">{children}</main>
     </div>
   );
 }

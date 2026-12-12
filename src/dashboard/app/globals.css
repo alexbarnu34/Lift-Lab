@@ -396,7 +396,8 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .stack { display: grid; gap: var(--s-4); }
 .stack--tight { gap: var(--s-2); }
 .form { display: grid; gap: var(--s-4); }
-.form__status { font-size: var(--t-small); min-height: 1.4em; }
+.form__status { font-size: var(--t-small); }
+.form__status:empty { display: none; }
 .form__status--error { color: #9b2c1f; }
 
 /* ---------- create campaign ---------- */
