@@ -1,10 +1,10 @@
 "use client";
 
 import { use, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contracts";
 import { getDashboard, getVerdict } from "@/lib/api";
-import { ChatPanel } from "@/components/ChatPanel";
+import { useCampaignChat } from "@/components/useCampaignChat";
 import { CampaignHeader } from "@/components/CampaignHeader";
 import { RowsSkeleton, TargetsSkeleton } from "@/components/Skeletons";
 import { cachedDashboard, cachedVerdict, rememberDashboard, rememberVerdict } from "@/components/campaignCache";
@@ -53,37 +53,11 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
   const [dashboard, setDashboard] = useState<CampaignDashboard | null>(() => cachedDashboard(id) ?? null);
   const [loadError, setLoadError] = useState(false);
   const [verdict, setVerdict] = useState<VerdictState>({ kind: "none" });
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatStarted, setChatStarted] = useState(false);
-  const [quoted, setQuoted] = useState<string | undefined>();
   const verdictRef = useRef<HTMLDivElement>(null);
   const scrollToVerdict = useRef(false);
   const geoLift = useGeoLift(id);
   const router = useRouter();
-  const chatParam = useSearchParams().get("chat");
-  // The chat the panel shows; a new key remounts the panel only when a chat is picked, not when one is saved.
-  const [chatThread, setChatThread] = useState<{ id?: string; key: number }>({ key: 0 });
-  const handledChatParam = useRef<string | null>(null);
-
-  // Picking a chat in the sidebar (?chat=<id> or ?chat=new) opens it in the panel.
-  useEffect(() => {
-    if (!chatParam || chatParam === handledChatParam.current) return;
-    handledChatParam.current = chatParam;
-    setChatThread((previous) => ({ id: chatParam === "new" ? undefined : chatParam, key: previous.key + 1 }));
-    setChatStarted(true);
-    setChatOpen(true);
-  }, [chatParam]);
-
-  function rememberChat(threadId: string) {
-    if (handledChatParam.current === threadId) return;
-    handledChatParam.current = threadId;
-    router.replace(`/campaigns/${id}?chat=${threadId}`, { scroll: false });
-  }
-
-  function startNewChat() {
-    router.replace(`/campaigns/${id}?chat=new`, { scroll: false });
-  }
-
+  const chat = useCampaignChat(id, dashboard?.campaign.title);
   useEffect(() => {
     // Shown at once from this tab's cache when the campaign was opened before, then refreshed.
     setDashboard(cachedDashboard(id) ?? null);
@@ -134,16 +108,6 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     router.push(`/campaigns/${id}/cities`);
   }
 
-  function openChat() {
-    setChatStarted(true);
-    setChatOpen(true);
-  }
-
-  function reply(quotedText: string) {
-    setQuoted(quotedText);
-    openChat();
-  }
-
   if (loadError) {
     return (
       <div className="page">
@@ -160,7 +124,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
   const pending = (dashboard?.influencers.length ?? 0) - joined;
 
   return (
-    <div className="dash" data-chat={chatOpen ? "open" : "closed"}>
+    <div className="dash" data-chat={chat.open ? "open" : "closed"}>
       {!dashboard || !campaign ? (
         <div className="dash__content">
           <div className="dash__inner">
@@ -173,14 +137,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
           <div className="dash__inner">
             <CampaignHeader
               campaignId={id} campaign={campaign} current="overview"
-              actions={
-                <button
-                  type="button" className="btn btn--secondary" aria-expanded={chatOpen} aria-controls="campaign-chat"
-                  onClick={() => (chatOpen ? setChatOpen(false) : openChat())}
-                >
-                  {chatOpen ? "Close chat" : "Ask about this campaign"}
-                </button>
-              }
+              actions={chat.button}
             />
 
             <section className="section" aria-labelledby="targets-heading">
@@ -228,7 +185,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
               {verdict.kind === "error" && <p className="banner" role="alert">{verdict.message}</p>}
               {verdict.kind === "shown" && (
                 <VerdictBoxes
-                  verdict={verdict.verdict} onReply={reply}
+                  verdict={verdict.verdict} onReply={chat.reply}
                   geo={geoLift.state.kind === "ready" ? geoLift.state.geo : null}
                   onSeeCities={openCities}
                 />
@@ -238,15 +195,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
         </div>
       )}
       {/* Mounted on first open and kept while closed, so the conversation survives closing the panel. */}
-      {chatStarted && (
-        <div id="campaign-chat" className="chat-slot" hidden={!chatOpen}>
-          <ChatPanel
-            key={`${id}:${chatThread.key}`} campaignId={id} campaignTitle={campaign?.title ?? "This campaign"}
-            threadId={chatThread.id} onThreadSaved={rememberChat} onNewChat={startNewChat}
-            quotedVerdictBox={quoted} onClearQuote={() => setQuoted(undefined)} onClose={() => setChatOpen(false)}
-          />
-        </div>
-      )}
+      {chat.panel}
     </div>
   );
 }

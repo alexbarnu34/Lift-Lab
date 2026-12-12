@@ -5,6 +5,8 @@ import { use, useEffect, useState } from "react";
 import type { CampaignDashboard, ChatThreadSummary } from "@/lib/contracts";
 import { getChatThreads, getDashboard } from "@/lib/api";
 import { CampaignHeader } from "@/components/CampaignHeader";
+import { useCampaignChat } from "@/components/useCampaignChat";
+import { onChatsChanged } from "@/components/campaignEvents";
 import { formatShortDate, stripSimulatedMarks } from "@/components/format";
 import { cachedChats, cachedDashboard, rememberChats, rememberDashboard } from "@/components/campaignCache";
 
@@ -12,6 +14,7 @@ import { cachedChats, cachedDashboard, rememberChats, rememberDashboard } from "
 export default function CampaignChatsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [dashboard, setDashboard] = useState<CampaignDashboard | null>(() => cachedDashboard(id) ?? null);
+  const chat = useCampaignChat(id, dashboard?.campaign.title);
   const [threads, setThreads] = useState<ChatThreadSummary[] | null>(() => cachedChats(id) ?? null);
   const [failed, setFailed] = useState(false);
 
@@ -23,18 +26,22 @@ export default function CampaignChatsPage({ params }: { params: Promise<{ id: st
         setDashboard(clean);
       })
       .catch(() => { if (!cachedDashboard(id)) setFailed(true); });
-    getChatThreads(id)
+    const loadChats = () => getChatThreads(id)
       .then((list) => { rememberChats(id, list); setThreads(list); })
       .catch(() => { if (!cachedChats(id)) setFailed(true); });
+    void loadChats();
+    // A question asked in the panel beside the list saves a chat: the list shows it at once.
+    return onChatsChanged(() => void loadChats());
   }, [id]);
 
-  const open = (threadId: string) => `/campaigns/${id}?chat=${threadId}`;
+  // A saved chat opens in the panel beside the list.
+  const open = chat.pathForChat;
 
   return (
-    <div className="dash" data-chat="closed">
+    <div className="dash" data-chat={chat.open ? "open" : "closed"}>
       <div className="dash__content">
         <div className="dash__inner">
-          <CampaignHeader campaignId={id} campaign={dashboard?.campaign} current="chats" />
+          <CampaignHeader campaignId={id} campaign={dashboard?.campaign} current="chats" actions={chat.button} />
 
           <section className="section" aria-labelledby="chats-heading">
             <div className="section__head">
@@ -68,6 +75,7 @@ export default function CampaignChatsPage({ params }: { params: Promise<{ id: st
           </section>
         </div>
       </div>
+      {chat.panel}
     </div>
   );
 }
