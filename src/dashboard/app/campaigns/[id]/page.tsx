@@ -4,6 +4,7 @@ import { use, useEffect, useRef, useState } from "react";
 import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contracts";
 import { getDashboard, getVerdict } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
+import { GeoLiftSection } from "@/components/GeoLiftSection";
 import { InfluencerList } from "@/components/InfluencerList";
 import { TargetCard } from "@/components/TargetCard";
 import { TimeBar } from "@/components/TimeBar";
@@ -185,6 +186,8 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
               {verdict.kind === "error" && <p className="banner" role="alert">{verdict.message}</p>}
               {verdict.kind === "shown" && <VerdictBoxes verdict={verdict.verdict} onReply={reply} />}
             </div>
+
+            <GeoLiftSection key={id} campaignId={id} />
           </div>
         </div>
       )}
