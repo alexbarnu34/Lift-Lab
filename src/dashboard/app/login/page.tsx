@@ -71,7 +71,7 @@ export default function LoginPage() {
     <main className="centered">
       <div className="centered__card">
         {/* A plain link: "/" is the static showcase page, outside the React app. */}
-        <a href="/" className="brand centered__brand"><span className="mark" data-mark="ring" aria-hidden="true" />Lift Lab</a>
+        <a href="/" className="brand centered__brand"><span className="logo" aria-hidden="true" /><span className="visually-hidden">Lift Lab</span></a>
         <div className="stack stack--tight">
           <h1>Log in to your label</h1>
           <p className="muted">See what your TikTok campaigns turned into on Spotify in Romania.</p>

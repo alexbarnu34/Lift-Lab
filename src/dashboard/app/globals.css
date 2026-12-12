@@ -106,6 +106,12 @@ img, svg { display: block; }
   font-size: 22px; font-weight: 400; letter-spacing: .02em; text-transform: uppercase; text-decoration: none;
 }
 .brand .mark { color: var(--p-accent); }
+/* The team's LiftLab wordmark (public/logo.png, white on transparent) used as a mask, so it takes the ink colour. */
+.logo {
+  display: inline-block; width: 136px; aspect-ratio: 776 / 160; background: var(--p-ink);
+  -webkit-mask: url("/logo.png") left center / contain no-repeat; mask: url("/logo.png") left center / contain no-repeat;
+}
+.centered__brand .logo { width: 160px; }
 .mark {
   display: inline-block; width: 24px; height: 24px; background: currentColor;
   -webkit-mask: var(--mark) center / contain no-repeat; mask: var(--mark) center / contain no-repeat;

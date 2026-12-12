@@ -18,7 +18,7 @@ export default function InviteJoinedPage({ params }: { params: Promise<{ token: 
   return (
     <main className="centered">
       <div className="centered__card">
-        <span className="brand centered__brand"><span className="mark" data-mark="ring" aria-hidden="true" />Lift Lab</span>
+        <span className="brand centered__brand"><span className="logo" aria-hidden="true" /><span className="visually-hidden">Lift Lab</span></span>
         {state.kind === "loading" && <InviteSkeleton />}
         {state.kind === "unknown" && <InviteProblem kind="unknown" />}
         {state.kind === "error" && <InviteProblem kind="error" onRetry={retry} />}

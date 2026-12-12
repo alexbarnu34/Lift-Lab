@@ -45,7 +45,7 @@ export function Sidebar({ user }: { user: SessionUser }) {
   return (
     <aside className="sidebar" aria-label="Campaigns">
       <div className="sidebar__top">
-        <Link href="/campaigns" className="brand"><span className="mark" data-mark="ring" aria-hidden="true" />Lift Lab</Link>
+        <Link href="/campaigns" className="brand"><span className="logo" aria-hidden="true" /><span className="visually-hidden">Lift Lab</span></Link>
         <span className="sidebar__label">{user.labelName}</span>
       </div>
 
