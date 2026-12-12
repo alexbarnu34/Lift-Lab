@@ -4,7 +4,7 @@ Put this file at the root of the Lift Lab repo and keep it current. Agents read 
 Scope source of truth: `doc/` (decision log MVP-01 to MVP-15, requirements, user stories, definition of done, system design).
 
 ## What we're building
-Lift Lab tells a label marketer how much of the money spent on a TikTok campaign turned into real streams, and where to put the next euro. Romania only. Scope = the team's label + influencer table (MVP-13):
+Lift Lab tells a label marketer how much of the money spent on a TikTok campaign turned into real streams, and where to put the next euro. Romanian verdict with separate country comparisons. Scope = the team's label + influencer table (MVP-13):
 
 **Label view**
 1. Showcase page (static), then label login (one seeded demo account).
@@ -16,9 +16,9 @@ Lift Lab tells a label marketer how much of the money spent on a TikTok campaign
 
 **Influencer view:** invite link → "Login with TikTok" (sandbox, scope `video.list`) → consent screen listing the fields we read → confirmation.
 
-**Measurement (unchanged):** campaign song vs 3–5 control songs, difference-in-differences on log daily streams + bootstrap range; per-video anomalies grouped into song-level waves; timing check per wave (3 days after vs 3 before).
+**Live measurement:** Read README.md for coverage and pending states. TypeScript uses matched Spotify controls for campaign and country comparisons. Linked TikTok posting days supply timing. The exported GBR detects next-day anomalies only. Missing data can withhold the verdict. Never infer TikTok geography or search volume from chart counts.
 
-**City Geo-Lift ML (MVP-16, additive daily panel):** alongside the national campaign lift, a two-stage `scikit-learn` Gradient Boosting model (`analysis/geolift.py`, method `gbr_double_ml_city_panel`) runs on a daily `City × Day` panel (daily TikTok city view shares & counts paired with daily city Spotify streams across Romanian cities and EU diaspora hubs). It predicts daily counterfactual city streams, detects local daily city anomalies, and ranks cities by daily conversion (`extraStreamsPerDay`, 95% bootstrap `[low, high]`, `liftPercent`, `isConverting`). Demo data is simulated (`source = simulated`); in production, daily city streams come from Spotify for Artists / distributor trend feeds and city shares from TikTok Location Analytics.
+**Geography:** Live markets use observed Spotify chart days. The Python simulator uses four country panels stored separately in simulated_country_day. City model code remains available for tests.
 
 **Demo data (MVP-14):** the demo reads a database seeded with **simulated data** generated through the ports (known planted lift, fixed random seed, `source = simulated`, labelled in the UI). Real fetchers are built behind the same ports; one real call live is optional.
 
@@ -33,7 +33,7 @@ Hackathon: Hackstage, 12–13 Dec 2026.
 - Install: `cd src/dashboard && npm install` and `cd src/backend && pip install -e ".[dev]"`
 - Run the app: `cd src/dashboard && npm run dev`
 - Migrate the database: `cd src/dashboard && npm run db:migrate -- --name <change>` (Job 2 only)
-- Import and analyse: `cd src/backend && python -m lift_lab.jobs.run_analysis --campaign-id <id>`
+- Replay a simulated campaign: `cd src/backend && python -m lift_lab.jobs.run_analysis --campaign-id <id>`
 - Tests: `cd src/dashboard && npm test` and `cd src/backend && python -m pytest -q` (includes `tests/test_lift_recovery.py`)
 - Seed demo data: `cd src/backend && python -m lift_lab.jobs.seed_demo` (add `--dry-run` to try it without a database; deterministic, simulated, MVP-14)
 - Deploy: Vercel project with Root Directory = src/dashboard; `npm install` runs `prisma generate` (postinstall). Migrations are NOT run in the Vercel build: Job 2 runs `npm run db:deploy` against Neon main after merging a migration.
@@ -55,7 +55,7 @@ src/backend/lift_lab/db/              writer.py (plain SQL INSERTs into the Pris
 src/backend/lift_lab/jobs/            seed_demo.py, run_analysis.py, export_summary.py, demo_dataset.py (entry points: the only place adapters are chosen)
 src/backend/lift_lab/tests/  (see src/backend/tests/)
 src/backend/lift_lab/analysis/geolift.py      City x Day Gradient Boosting Double-ML counterfactual & daily city lift
-src/dashboard/lib/geolift.ts                  Job 2: loads stored CityLiftEstimate + CityDailyMetric rows
+src/dashboard/lib/geolift.ts                  Job 2: country estimates and observed or simulated series
 src/dashboard/app/api/campaigns/[id]/geolift  Job 2: GET endpoint returning daily & summary Geo-Lift ML view
 src/backend/tests/           test_lift_recovery.py
 ```
@@ -82,10 +82,10 @@ Work split and owners: https://claude.ai/artifact/4rnZDfCSa25AnaXwmsWFkR
 - **LiftEstimate:** campaignId, extraStreamsPerDay, low, high, method, computedAt
 - **Verdict:** campaignId, liftEstimateId, kind (intermediate | final), situation (boost | stop_change | scale | cut), socialSize (box 1), reason (box 3), computedAt
 - **ChatThread:** campaignId, title, createdAt  ·  **ChatMessage:** threadId, role, content, quotedVerdictBox?, createdAt
-- **SongCountryDaily:** songId, countryCode (RO | AT | DE | ES | IT | GB | FR | US | NL | BE | IE), date, spotifyStreams?, spotifyRank?, youtubeViews?, youtubeRank?, source (1-year real multi-country chart history, shared `songId` across countries)
-- **SongKeyword:** id, songId, countryCode, keyword, rank, source (real YouTube Search Autocomplete keywords per song)
+- **SongCountryDaily:** songId, countryCode (RO | AT | DE | ES | IT | GB | FR | US | NL | BE | IE), date, spotifyStreams?, spotifyRank?, youtubeViews?, youtubeRank?, source (sparse observed chart history, youtubeWindowDays for verified snapshots, shared `songId` across countries)
+- **SongKeyword:** id, songId, countryCode, keyword, rank, source (only youtube_autocomplete entries are exposed)
 - **CountryLiftEstimate:** id, campaignId, country, countryCode, tiktokViewsShare, totalTiktokViews, totalKeywordSearches, topKeywords, spotifyExtraPerDay, youtubeExtraPerDay, extraStreamsPerDay, low, high, liftPercent, isConverting, anomalyDays, method, source, computedAt (evaluated in cloud via `src/dashboard/lib/ml/trained_chart_gbr.json` exported from Python `scikit-learn`)
-- `source` everywhere: kworb | chartex | tiktok | simulated
+- Chart and video sources are kworb | chartex | tiktok | simulated. Keyword provenance uses text. Campaign.analysisKey prevents identical rewrites. SimulatedCountryDay holds only demo panels.
 
 ## Conventions (Clean Code)
 - Classes are nouns, methods are verbs. Never call anything Manager, Processor, Data or Info.

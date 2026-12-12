@@ -37,7 +37,7 @@ class DatabaseWriter:
     ) -> None:
         """Remove prior seeded campaigns (cascades to children) and simulated song series before reseeding."""
         self._execute(
-            "DELETE FROM campaign WHERE is_seeded = TRUE OR id = ANY(%s) OR hashtag = ANY(%s)",
+            "DELETE FROM campaign WHERE is_seeded = TRUE AND id = ANY(%s) AND hashtag = ANY(%s)",
             (list(campaign_ids), list(hashtags)),
         )
         song_list = list(song_ids)
@@ -79,7 +79,7 @@ class DatabaseWriter:
             cursor.execute(
                 "INSERT INTO label_user (id, email, password_hash, label_name) VALUES (%s, %s, %s, %s) "
                 "ON CONFLICT (email) DO UPDATE "
-                "SET password_hash = EXCLUDED.password_hash, label_name = EXCLUDED.label_name "
+                "SET email = label_user.email "
                 "RETURNING id",
                 (candidate_id, email, password_hash, label_name),
             )
@@ -351,11 +351,19 @@ class DatabaseWriter:
         return verdict_id
 
     def clear_city_geolift(self, campaign_id: str) -> None:
+        self._execute("DELETE FROM simulated_country_day WHERE campaign_id = %s", (campaign_id,))
         self._execute("DELETE FROM country_lift_estimate WHERE campaign_id = %s", (campaign_id,))
 
     def insert_city_daily_metrics(self, campaign_id: str, rows: Iterable[CityDailyEstimate]) -> None:
-        # Daily multi-country series live on song_country_daily (1-year collected song history).
-        return None
+        with self._connection.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO simulated_country_day "
+                "(campaign_id, country, country_code, date, views, share, streams, baseline, extra, anomaly) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                [(campaign_id, r.city, r.country, r.day, r.tiktok_views, r.tiktok_views_share,
+                  r.spotify_streams, r.counterfactual_streams, r.predicted_extra_streams, bool(r.is_anomaly))
+                 for r in rows if r.source == "simulated"],
+            )
 
     def insert_city_lift_estimates(
         self,
@@ -389,10 +397,10 @@ class DatabaseWriter:
                         r.country,
                         r.tiktok_views_share,
                         r.total_tiktok_views,
-                        max(10, round(r.total_tiktok_views * 0.04)),
-                        r.city,
+                        None,
+                        "",
                         r.extra_streams_per_day,
-                        0.0,
+                        None,
                         r.extra_streams_per_day,
                         r.low,
                         r.high,

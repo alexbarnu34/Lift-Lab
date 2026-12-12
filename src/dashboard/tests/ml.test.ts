@@ -9,7 +9,7 @@ import {
 } from "../lib/ml/gbrEvaluator";
 
 test("cloud GBR artifact loads trained trees for all 11 target countries", () => {
-  assert.equal(ML_METHOD, "gbr_1y_multicountry_cloud");
+  assert.equal(ML_METHOD, "spotify_gbr_next_day_v2");
   assert.ok(COUNTRY_CODES.includes("RO"));
   assert.ok(COUNTRY_CODES.includes("IT"));
   assert.ok(COUNTRY_CODES.includes("DE"));

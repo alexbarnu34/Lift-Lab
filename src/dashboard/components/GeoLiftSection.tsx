@@ -65,7 +65,7 @@ const FIRST_COUNTRIES = 5;
 
 function CountryTable({ countries, selected, onSelect }: { countries: CountryLiftSummary[]; selected: string; onSelect: (code: string) => void }) {
   const [showAll, setShowAll] = useState(false);
-  const maxShare = Math.max(...countries.map((row) => row.tiktokViewsShare));
+  const maxShare = Math.max(Number.EPSILON, ...countries.map((row) => row.tiktokViewsShare ?? 0));
   const shown = showAll ? countries : countries.slice(0, FIRST_COUNTRIES);
   return (
     <div className="card geo-table">
@@ -89,8 +89,8 @@ function CountryTable({ countries, selected, onSelect }: { countries: CountryLif
             <span className="geo-city__name">{row.country}</span>
           </span>
           <span className="geo-share">
-            <span className="num">{percent.format(row.tiktokViewsShare)}</span>
-            <span className="geo-share__bar" aria-hidden="true"><i style={{ width: `${(row.tiktokViewsShare / maxShare) * 100}%` }} /></span>
+            <span className="num">{row.tiktokViewsShare == null ? "No data" : percent.format(row.tiktokViewsShare)}</span>
+            <span className="geo-share__bar" aria-hidden="true"><i style={{ width: `${((row.tiktokViewsShare ?? 0) / maxShare) * 100}%` }} /></span>
           </span>
           <span className="geo-extra">
             <span className="num">{formatSigned(row.extraStreamsPerDay)}</span>
@@ -141,8 +141,10 @@ const LINES_H = 220;
 const BARS_H = 72;
 const GAP = 28;
 
-/** Real streams on a day: Spotify plus YouTube, each counted only when the chart has it (a missing day stays missing). */
-const realStreams = (day: CountryDailyPoint) => (day.spotifyStreams ?? 0) + (day.youtubeViews ?? 0);
+/** Real streams on a day: Spotify plus YouTube where the charts have them; a day with neither stays missing (null), never zero. */
+const realStreams = (day: CountryDailyPoint): number | null =>
+  day.spotifyStreams == null && day.youtubeViews == null ? null : (day.spotifyStreams ?? 0) + (day.youtubeViews ?? 0);
+const isNumber = (value: number | null): value is number => value != null;
 
 function CountryChart({ country, days, campaignStart }: { country: CountryLiftSummary; days: CountryDailyPoint[]; campaignStart: string }) {
   const { ref, width } = useWidth<HTMLDivElement>();
@@ -150,19 +152,29 @@ function CountryChart({ country, days, campaignStart }: { country: CountryLiftSu
 
   const geometry = useMemo(() => {
     if (!days.length || width === 0) return null;
-    const values = days.flatMap((day) => [realStreams(day), day.counterfactualStreams]);
+    const values = days.flatMap((day) => [realStreams(day), day.counterfactualStreams]).filter(isNumber);
+    if (!values.length) return null;
     const yTicks = niceTicks(Math.min(...values), Math.max(...values), 4);
     const yMin = yTicks[0];
     const yMax = yTicks[yTicks.length - 1];
-    const maxViews = Math.max(1, ...days.map((day) => day.tiktokViews));
+    const maxViews = Math.max(1, ...days.map((day) => day.tiktokViews ?? 0));
     const plotW = width - PAD.left - PAD.right;
     const step = plotW / days.length;
     const x = (i: number) => PAD.left + step * (i + 0.5);
     const y = (value: number) => 12 + (1 - (value - yMin) / (yMax - yMin)) * (LINES_H - 24);
     const barTop = LINES_H + GAP;
     const barH = (views: number) => (views / maxViews) * (BARS_H - 8);
-    const path = (pick: (day: CountryDailyPoint) => number) =>
-      days.map((day, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(pick(day)).toFixed(1)}`).join("");
+    // A missing day breaks the line: the next known day starts a new segment instead of bridging the gap.
+    const path = (pick: (day: CountryDailyPoint) => number | null) => {
+      let pen = "M";
+      return days.map((day, i) => {
+        const value = pick(day);
+        if (value == null) { pen = "M"; return ""; }
+        const point = `${pen}${x(i).toFixed(1)},${y(value).toFixed(1)}`;
+        pen = "L";
+        return point;
+      }).join("");
+    };
     const startIndex = days.findIndex((day) => day.date >= campaignStart);
     return { yTicks, y, x, step, barTop, barH, maxViews, startIndex, real: path(realStreams), without: path((d) => d.counterfactualStreams) };
   }, [days, width, campaignStart]);
@@ -222,13 +234,13 @@ function CountryChart({ country, days, campaignStart }: { country: CountryLiftSu
             <path className="geo-line geo-line--without" d={geometry.without} />
             <path className="geo-line geo-line--real" d={geometry.real} />
             {days.map((day, i) =>
-              day.isAnomaly ? <circle key={day.date} className="geo-spike" cx={geometry.x(i)} cy={geometry.y(realStreams(day))} r={5} /> : null,
+              day.isAnomaly && realStreams(day) != null ? <circle key={day.date} className="geo-spike" cx={geometry.x(i)} cy={geometry.y(realStreams(day)!)} r={5} /> : null,
             )}
 
             <text className="geo-axis" x={PAD.left - 8} y={geometry.barTop + 8} textAnchor="end">{formatCompact(geometry.maxViews)}</text>
             <text className="geo-axis geo-axis--label" x={PAD.left} y={geometry.barTop - 8}>TikTok views a day</text>
             {days.map((day, i) => {
-              const h = geometry.barH(day.tiktokViews);
+              const h = geometry.barH(day.tiktokViews ?? 0);
               return h > 0 ? (
                 <rect
                   key={day.date}
@@ -260,8 +272,8 @@ function CountryChart({ country, days, campaignStart }: { country: CountryLiftSu
             <b>{formatShortDate(active.date)}</b>
             <span>Spotify <span className="num">{active.spotifyStreams == null ? "no chart" : formatInteger(active.spotifyStreams)}</span></span>
             <span>YouTube <span className="num">{active.youtubeViews == null ? "no chart" : formatInteger(active.youtubeViews)}</span></span>
-            <span>Without the campaign <span className="num">{formatInteger(Math.round(active.counterfactualStreams))}</span></span>
-            <span>TikTok views <span className="num">{formatInteger(active.tiktokViews)}</span></span>
+            <span>Without the campaign <span className="num">{active.counterfactualStreams == null ? "no data" : formatInteger(Math.round(active.counterfactualStreams))}</span></span>
+            <span>TikTok views <span className="num">{active.tiktokViews == null ? "no data" : formatInteger(active.tiktokViews)}</span></span>
             {active.isAnomaly && <span className="geo-tip__spike">TikTok spike</span>}
             <SourceTag source={active.source} />
           </div>

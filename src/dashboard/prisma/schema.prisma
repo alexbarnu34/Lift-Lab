@@ -122,6 +122,7 @@ model Campaign {
   hashtag              String                @unique
   start                DateTime              @db.Date
   durationDays         Int                   @map("duration_days")
+  analysisKey          String?               @map("analysis_key")
   isSeeded             Boolean               @default(false) @map("is_seeded")
   createdAt            DateTime              @default(now()) @map("created_at")
   targets              CampaignTarget[]
@@ -133,6 +134,7 @@ model Campaign {
   verdicts             Verdict[]
   chatThreads          ChatThread[]
   countryLiftEstimates CountryLiftEstimate[]
+  simulatedDays        SimulatedCountryDay[]
 
   @@map("campaign")
 }
@@ -295,6 +297,7 @@ model LiftEstimate {
   campaignId         String    @map("campaign_id")
   campaign           Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   extraStreamsPerDay Float     @map("extra_streams_per_day")
+  observedExtraTotal Float?    @map("observed_extra_total")
   low                Float
   high               Float
   method             String
@@ -345,19 +348,20 @@ model ChatMessage {
   @@map("chat_message")
 }
 
-// ---------- 1-year collected multi-country song history & keywords + country ML lift ----------
+// ---------- Observed multi-country song history & keywords + country ML lift ----------
 
 /// Historical daily Top 200 Spotify & Top 100 YouTube per song and country (shared song_id across all countries).
 model SongCountryDaily {
-  songId         String     @map("song_id")
-  song           Song       @relation(fields: [songId], references: [id], onDelete: Cascade)
-  countryCode    String     @map("country_code")
-  date           DateTime   @db.Date
-  spotifyStreams Int?       @map("spotify_streams")
-  spotifyRank    Int?       @map("spotify_rank")
-  youtubeViews   Int?       @map("youtube_views")
-  youtubeRank    Int?       @map("youtube_rank")
-  source         DataSource
+  songId            String     @map("song_id")
+  song              Song       @relation(fields: [songId], references: [id], onDelete: Cascade)
+  countryCode       String     @map("country_code")
+  date              DateTime   @db.Date
+  spotifyStreams    Int?       @map("spotify_streams")
+  spotifyRank       Int?       @map("spotify_rank")
+  youtubeViews      Int?       @map("youtube_views")
+  youtubeRank       Int?       @map("youtube_rank")
+  youtubeWindowDays Int?       @map("youtube_window_days") // null for unverifiable legacy snapshots
+  source            DataSource
 
   @@id([songId, countryCode, date])
   @@index([countryCode, date])
@@ -366,13 +370,13 @@ model SongCountryDaily {
 
 /// Real YouTube Search / Autocomplete keywords associated with a song in a given country.
 model SongKeyword {
-  id          String     @id @default(cuid())
-  songId      String     @map("song_id")
-  song        Song       @relation(fields: [songId], references: [id], onDelete: Cascade)
-  countryCode String     @map("country_code")
+  id          String @id @default(cuid())
+  songId      String @map("song_id")
+  song        Song   @relation(fields: [songId], references: [id], onDelete: Cascade)
+  countryCode String @map("country_code")
   keyword     String
   rank        Int
-  source      DataSource
+  source      String // youtube_autocomplete or legacy unverified label
 
   @@unique([songId, countryCode, keyword])
   @@index([songId])
@@ -386,12 +390,12 @@ model CountryLiftEstimate {
   campaign             Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   country              String
   countryCode          String     @map("country_code")
-  tiktokViewsShare     Float      @map("tiktok_views_share")
-  totalTiktokViews     Int        @map("total_tiktok_views")
-  totalKeywordSearches Int        @map("total_keyword_searches")
+  tiktokViewsShare     Float?     @map("tiktok_views_share")
+  totalTiktokViews     Int?       @map("total_tiktok_views")
+  totalKeywordSearches Int?       @map("total_keyword_searches")
   topKeywords          String     @map("top_keywords")
   spotifyExtraPerDay   Float      @map("spotify_extra_per_day")
-  youtubeExtraPerDay   Float      @map("youtube_extra_per_day")
+  youtubeExtraPerDay   Float?     @map("youtube_extra_per_day")
   extraStreamsPerDay   Float      @map("extra_streams_per_day")
   low                  Float
   high                 Float
@@ -404,4 +408,22 @@ model CountryLiftEstimate {
 
   @@unique([campaignId, countryCode])
   @@map("country_lift_estimate")
+}
+
+/// Only generated demo panels. Never used as live controls or training rows.
+model SimulatedCountryDay {
+  campaignId  String   @map("campaign_id")
+  campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  country     String
+  countryCode String   @map("country_code")
+  date        DateTime @db.Date
+  views       Int
+  share       Float
+  streams     Int
+  baseline    Float
+  extra       Float
+  anomaly     Boolean
+
+  @@id([campaignId, countryCode, date])
+  @@map("simulated_country_day")
 }

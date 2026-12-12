@@ -96,7 +96,7 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
           {empty.length > 0 && (
             <p className="box__note">
               <b className="detail__flag">Empty views:</b>{" "}
-              {empty.map((c) => `${c.country} (${percent(c.tiktokViewsShare)} of views)`).join(", ")}. Views there did not turn into streams.
+              {empty.map((c) => (c.tiktokViewsShare == null ? c.country : `${c.country} (${percent(c.tiktokViewsShare)} of views)`)).join(", ")}. Views there did not turn into streams.
             </p>
           )}
           {onSeeCities && (

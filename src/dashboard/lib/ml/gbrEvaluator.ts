@@ -1,6 +1,6 @@
 /**
  * Cloud evaluator for the scikit-learn GradientBoostingRegressor trained in Python
- * on the 1-year multi-country Spotify Top 200 & YouTube Top 100 dataset.
+ * on consecutive Spotify chart days.
  * Runs directly inside Next.js / Vercel Serverless with zero Python runtime required.
  */
 import modelArtifact from "./trained_chart_gbr.json";
@@ -15,6 +15,7 @@ export interface ExportedTree {
 
 export interface ExportedGbrModel {
   method: string;
+  trainedThrough: string;
   countries: string[];
   countryNames: Record<string, string>;
   initPrediction: number;
@@ -26,6 +27,7 @@ export interface ExportedGbrModel {
 
 const MODEL = modelArtifact as ExportedGbrModel;
 
+export const TRAINED_THROUGH = MODEL.trainedThrough;
 export const COUNTRY_CODES = MODEL.countries;
 export const COUNTRY_NAMES = MODEL.countryNames;
 export const ML_METHOD = MODEL.method;

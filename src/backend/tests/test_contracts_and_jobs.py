@@ -64,7 +64,8 @@ def _assert_matches_campaign_summary_contract(summary: dict[str, Any]) -> None:
     assert set(summary["sources"]).issubset(VALID_SOURCES)
 
     if "countryGeoLift" in summary:
-        assert len(summary["countryGeoLift"]) == 10
+        assert len(summary["countryGeoLift"]) == 4
+        assert {r["countryCode"] for r in summary["countryGeoLift"]} == {"RO", "GB", "IT", "ES"}
         for item in summary["countryGeoLift"]:
             assert set(item.keys()) == {
                 "country",
@@ -91,9 +92,14 @@ def _assert_matches_campaign_summary_contract(summary: dict[str, Any]) -> None:
 def test_demo_dataset_dates_and_verdicts_ready_for_hackathon():
     assert DATA_END == date(2026, 12, 12)
     dataset = build_demo_dataset()
-    assert len(dataset.campaigns) == 2
+    assert len(dataset.campaigns) == 4
 
-    finished, running = dataset.campaigns
+    finished, running, viral, pilot = dataset.campaigns
+    for c, expected in [(viral, "stop_change"), (pilot, "cut")]:
+        result = analyse_demo_campaign(dataset, c)
+        assert result.lift.no_clear_effect
+        assert result.verdict.situation == expected
+        assert all(t == "no_change" for t in result.timings.values())
     assert finished.is_finished is True
     assert finished.end < DATA_END
     assert running.is_finished is False
@@ -173,8 +179,10 @@ def test_write_dataset_executes_valid_parameterized_sql_for_both_verdict_kinds()
     write_dataset(writer, dataset, results, midpoint_results=midpoints)
 
     verdict_inserts = [params for sql, params in conn.statements if sql.startswith("INSERT INTO verdict")]
-    # Campaign A gets both intermediate and final verdicts; Campaign B gets intermediate.
-    assert len(verdict_inserts) == 3
+    assert len(verdict_inserts) == 7
+    demo_days = [p for sql, p in conn.statements if sql.startswith("INSERT INTO simulated_country_day")]
+    assert len(demo_days) == sum(len(rows) for rows in dataset.city_rows.values())
+    assert len({(p[0], p[2], p[3]) for p in demo_days}) == len(demo_days)
     kinds_by_campaign = {(p[1], p[3]) for p in verdict_inserts}
     finished_id, running_id = dataset.campaigns[0].id, dataset.campaigns[1].id
     assert (finished_id, "intermediate") in kinds_by_campaign

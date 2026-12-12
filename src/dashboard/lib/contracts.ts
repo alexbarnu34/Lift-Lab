@@ -41,12 +41,15 @@ export interface CatalogSongItem {
   title: string;
   artist: string;
   spotifyId: string | null;
+  coverage: { countryCode: string; firstDay: string; lastDay: string; observedDays: number }[];
+  keywordSource: "youtube_autocomplete" | null;
   countries: string[];
   keywords: string[];
 }
 
 // ---------- create campaign (POST /api/campaigns) ----------
 export interface CreateCampaignRequest {
+  songId?: string;
   title: string;
   songTitle: string;
   artist: string;
@@ -61,7 +64,9 @@ export interface InviteLink {
   /** true when the invite email was handed to Gmail; false = not sent (no email set up, or it failed): copy the link from the screen. */
   emailSent: boolean;
 }
-export interface CreateCampaignResponse { campaignId: string; hashtag: string; inviteLinks: InviteLink[] }
+export type AnalysisStatus = "waiting_for_charts" | "insufficient_history" | "insufficient_controls" |
+  "waiting_for_social" | "timing_unclear" | "ready" | "failed";
+export interface CreateCampaignResponse { analysisStatus?: AnalysisStatus; campaignId: string; hashtag: string; inviteLinks: InviteLink[] }
 
 // ---------- dashboard (GET /api/campaigns/[id]/dashboard) ----------
 export interface VideoSummary {
@@ -89,6 +94,7 @@ export interface TargetCard {
 }
 export interface WaveSummary { date: string; size: number; timing: TimingResult | null }
 export interface CampaignDashboard {
+  analysisStatus?: AnalysisStatus;
   campaign: CampaignListItem & { hashtag: string };
   influencers: InfluencerRow[];
   targets: TargetCard[];
@@ -158,18 +164,19 @@ export interface CampaignSummaryForAI {
   countryGeoLift?: CountryLiftSummary[];
 }
 
-// ---------- country geo-lift ML (GET /api/campaigns/[id]/geolift, 1-year Spotify Top 200 + YouTube Top 100 + Keywords) ----------
+// ---------- country geo-lift ML (GET /api/campaigns/[id]/geolift, Spotify comparison with country controls) ----------
 export interface CountryDailyPoint {
   date: string; // ISO date (YYYY-MM-DD)
-  tiktokViewsShare: number;
-  tiktokViews: number;
-  keywordSearches: number;
+  tiktokViewsShare: number | null;
+  tiktokViews: number | null;
+  keywordSearches: number | null;
   spotifyStreams: number | null;
   spotifyRank: number | null;
   youtubeViews: number | null;
+  youtubeSnapshot?: { views: number; rank: number | null; windowDays: number };
   youtubeRank: number | null;
-  counterfactualStreams: number;
-  predictedExtraStreams: number;
+  counterfactualStreams: number | null;
+  predictedExtraStreams: number | null;
   isAnomaly: boolean;
   source: DataSource;
 }
@@ -177,12 +184,15 @@ export interface CountryDailyPoint {
 export interface CountryLiftSummary {
   country: string;
   countryCode: string; // RO, AT, DE, ES, IT, GB, FR, US, NL, BE, IE
-  tiktokViewsShare: number;
-  totalTiktokViews: number;
-  totalKeywordSearches: number;
+  tiktokViewsShare: number | null;
+  totalTiktokViews: number | null;
+  totalKeywordSearches: number | null;
   topKeywords: string[];
+  keywordSource?: "youtube_autocomplete" | null;
+  observedDays?: number;
+  controlIds?: string[];
   spotifyExtraPerDay: number;
-  youtubeExtraPerDay: number;
+  youtubeExtraPerDay: number | null;
   extraStreamsPerDay: number;
   low: number;
   high: number;
@@ -194,6 +204,10 @@ export interface CountryLiftSummary {
 }
 
 export interface CampaignGeoLiftView {
+  analysisStatus?: AnalysisStatus;
+  campaignEndExclusive?: string;
+  spotifyThrough?: string | null;
+  marketStatus?: Record<string, AnalysisStatus>;
   campaignId: string;
   campaignStart: string;
   method: string;
