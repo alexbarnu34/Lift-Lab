@@ -4,7 +4,7 @@
  * Rule: every number shown in the UI travels with its `source`, so the UI can tag simulated data.
  */
 
-export type DataSource = "kworb" | "chartex" | "tiktok" | "simulated";
+export type DataSource = "kworb" | "chartex" | "tiktok" | "simulated" | "kaggle";
 export type TargetMetric = "influencers_joined" | "campaign_views" | "sound_creates" | "extra_streams";
 export type TargetStatus = "not_started" | "in_progress" | "completed";
 export type InviteStatus = "invited" | "joined";

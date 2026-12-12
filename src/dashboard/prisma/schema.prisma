@@ -19,6 +19,7 @@ enum DataSource {
   chartex
   tiktok
   simulated
+  kaggle /// Kaggle "Top Spotify Songs in 73 Countries": daily top-50 ranks, no stream counts
 
   @@map("data_source")
 }
