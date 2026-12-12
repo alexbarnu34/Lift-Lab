@@ -37,6 +37,7 @@ Hackathon: Hackstage, 12–13 Dec 2026.
 - Tests: `cd src/dashboard && npm test` and `cd src/backend && python -m pytest -q` (includes `tests/test_lift_recovery.py`)
 - Seed demo data: `cd src/backend && python -m lift_lab.jobs.seed_demo` (add `--dry-run` to try it without a database; deterministic, simulated, MVP-14)
 - Chart demo campaigns (real chart songs, simulated TikTok posts): `cd src/backend && python -m lift_lab.jobs.seed_chart_campaigns` (add `--dry-run`); needs the `20261212190000_measurement_provenance` migration on the database
+- Real weekly chart history (kworb track pages, 11 markets): `cd src/backend && python -m lift_lab.jobs.fetch_weekly_history` (add `--dry-run`). Kaggle daily top-50 ranks: `python -m lift_lab.jobs.import_kaggle_daily --csv <path>`
 - Deploy: Vercel project with Root Directory = src/dashboard; `npm install` runs `prisma generate` (postinstall). Migrations are NOT run in the Vercel build: Job 2 runs `npm run db:deploy` against Neon main after merging a migration.
 
 ## Architecture
@@ -86,6 +87,9 @@ Work split and owners: https://claude.ai/artifact/4rnZDfCSa25AnaXwmsWFkR
 - **SongCountryDaily:** songId, countryCode (RO | AT | DE | ES | IT | GB | FR | US | NL | BE | IE), date, spotifyStreams?, spotifyRank?, youtubeViews?, youtubeRank?, source (sparse observed chart history, youtubeWindowDays for verified snapshots, shared `songId` across countries)
 - **SongKeyword:** id, songId, countryCode, keyword, rank, source (only youtube_autocomplete entries are exposed)
 - **CountryLiftEstimate:** id, campaignId, country, countryCode, tiktokViewsShare, totalTiktokViews, totalKeywordSearches, topKeywords, spotifyExtraPerDay, youtubeExtraPerDay, extraStreamsPerDay, low, high, liftPercent, isConverting, anomalyDays, method, source, computedAt (evaluated in cloud via `src/dashboard/lib/ml/trained_chart_gbr.json` exported from Python `scikit-learn`)
+- **SongCountryWeekly:** songId, countryCode, weekDate, spotifyStreams?, spotifyRank?, source (real weekly kworb chart rows; a week's total, never read as one day)
+- **VideoCityDailyView / InfluencerLiftShare:** kept because the tables exist. VideoCityDailyView holds per-video views per COUNTRY (city = country name), simulated in the demo. Attribution is computed live per country in `lib/ml/attribution.ts` (method `lagged_view_share_country_day`).
+- `source` everywhere: kworb | chartex | tiktok | simulated | kaggle (Kaggle daily top-50 ranks, Oct 2023 to Jun 2025, no streams)
 - Chart and video sources are kworb | chartex | tiktok | simulated. Keyword provenance uses text. Campaign.analysisKey prevents identical rewrites. SimulatedCountryDay holds only demo panels.
 
 ## Conventions (Clean Code)

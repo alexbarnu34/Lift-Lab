@@ -181,6 +181,14 @@ export interface CountryDailyPoint {
   source: DataSource;
 }
 
+/** One chart week: the week's total Spotify streams and its rank. A week outside the chart has no point. */
+export interface CountryWeeklyPoint {
+  week: string; // ISO date as kworb lists the chart week
+  spotifyStreams: number | null;
+  spotifyRank: number | null;
+  source: DataSource;
+}
+
 export interface CountryLiftSummary {
   country: string;
   countryCode: string; // RO, AT, DE, ES, IT, GB, FR, US, NL, BE, IE
@@ -214,6 +222,8 @@ export interface CampaignGeoLiftView {
   totalPanelObservations: number;
   countries: CountryLiftSummary[];
   dailyByCountry: Record<string, CountryDailyPoint[]>;
+  /** The song's real weekly chart history in each country over the year before the campaign ends (kworb). */
+  weeklyByCountry?: Record<string, CountryWeeklyPoint[]>;
   productionSourcesNote: string;
   /** Which influencer's city reach lines up with where the city lift happened (MVP-17). */
   attribution: CampaignAttributionView | null;
@@ -226,6 +236,8 @@ export interface InfluencerCityReach {
   viewsShare: number;     // 0..1 of this influencer's campaign views
   shareOfCity: number;    // 0..1 of the city's campaign views that were this influencer's
   isConverting: boolean;
+  /** false when the song has no chart data there: neither converting nor flat, just not measured. */
+  isMeasured?: boolean;
 }
 
 /** A share of the campaign's city lift with a range: never a stream count per clip or per person. */

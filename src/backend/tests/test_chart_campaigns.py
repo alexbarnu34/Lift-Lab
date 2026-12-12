@@ -28,3 +28,15 @@ def test_chart_campaigns_are_deterministic_and_fit_the_chart_history():
     for spec in SPECS:
         assert spec.end - timedelta(days=1) <= last_chart_day  # the measurement needs the campaign's last day charted
         assert len({s.hashtag for s in SPECS}) == len(SPECS)
+
+
+def test_country_views_add_up_to_each_post_and_sound_creates_peak_on_posting_days():
+    from lift_lab.jobs.seed_chart_campaigns import plan_sound_usage
+
+    for spec in SPECS:
+        for post in plan_posts(spec):
+            split = sum(r.views for r in post.country_views)
+            assert abs(split - post.views) <= len(post.country_views)  # only rounding per country-day
+            assert {r.source for r in post.country_views} == {"simulated"}
+        tiktok = {r.day: r.creates for r in plan_sound_usage(spec) if r.platform == "tiktok"}
+        assert tiktok[spec.start] > tiktok[spec.start - timedelta(days=7)]

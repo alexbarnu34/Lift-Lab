@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import type { CampaignGeoLiftView, CountryLiftSummary, DataSource, Situation } from "../contracts";
 import { db } from "@/lib/db";
 import { assessCampaign, DAY, iso, measureMarket, METHOD, PRE_DAYS, windowFor } from "./measurement";
+import { attributeCountryLift, type CountryDay, type InfluencerViews } from "./attribution";
+import { COUNTRY_NAMES } from "./gbrEvaluator";
 import { TRAINED_THROUGH } from "./gbrEvaluator";
 
 const reasons: Record<Situation, string> = {
@@ -26,7 +28,11 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
       include: {
         song: { include: { keywords: { where: { source: "youtube_autocomplete" }, orderBy: { rank: "asc" } } } },
         // Simulated posts (chart-demo campaigns: real charts, simulated TikTok) count like real ones and keep their source.
-        videos: { where: { source: { in: SOCIAL_SOURCES } }, include: { snapshots: { where: { source: { in: SOCIAL_SOURCES } } } } },
+        videos: { where: { source: { in: SOCIAL_SOURCES } }, include: {
+          snapshots: { where: { source: { in: SOCIAL_SOURCES } } },
+          cityViews: { where: { source: { in: SOCIAL_SOURCES } } },
+          influencer: { select: { id: true, displayName: true, email: true } },
+        } },
       },
     });
     if (campaign.isSeeded) throw new Error("Demo measurements are maintained by the simulator");
@@ -73,6 +79,40 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
     const ro = results.get("RO")!;
     const { waves, views, status, situation } = assessCampaign(ro, campaign.videos, window);
     const socialSource: DataSource = campaign.videos.some(v => v.source === "simulated") ? "simulated" : "tiktok";
+    // TikTok audience by country: per-post daily views in each market (simulated in the demo), up to today.
+    const viewsByCountry = new Map<string, Map<number, number>>();
+    const people = new Map<string, InfluencerViews>();
+    for (const v of campaign.videos) {
+      const person = people.get(v.influencerId) ?? { influencerId: v.influencerId,
+        name: v.influencer.displayName ?? v.influencer.email, views: new Map<string, Map<number, number>>() };
+      people.set(v.influencerId, person);
+      for (const row of v.cityViews) {
+        const day = row.date.getTime();
+        if (day < window.start || day >= window.socialUntil) continue;
+        for (const map of [viewsByCountry, person.views]) {
+          const byDay = map.get(row.country) ?? new Map<number, number>();
+          map.set(row.country, byDay);
+          byDay.set(day, (byDay.get(day) ?? 0) + row.views);
+        }
+      }
+    }
+    const sum = (m?: Map<number, number>) => [...(m?.values() ?? [])].reduce((a, b) => a + b, 0);
+    const allViews = [...viewsByCountry.values()].reduce((s, m) => s + sum(m), 0);
+    const viewsOnDay = (day: number) => [...viewsByCountry.values()].reduce((s, m) => s + (m.get(day) ?? 0), 0);
+    for (const [cc, r] of results) {
+      const byDay = viewsByCountry.get(cc);
+      if (r.summary && allViews > 0) {
+        r.summary.totalTiktokViews = sum(byDay);
+        r.summary.tiktokViewsShare = sum(byDay) / allViews;
+      }
+      for (const p of r.points) {
+        const day = Date.parse(p.date);
+        const views = byDay?.get(day);
+        if (views === undefined) continue;
+        p.tiktokViews = views;
+        p.tiktokViewsShare = views / viewsOnDay(day);
+      }
+    }
     const countries = [...results.values()].flatMap(r => r.summary ? [r.summary] : [])
       .sort((a, b) => Number(b.isConverting) - Number(a.isConverting) || b.extraStreamsPerDay - a.extraStreamsPerDay);
     const geo: CampaignGeoLiftView = {
@@ -82,8 +122,14 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
       method: METHOD, totalPanelObservations: target.length, countries,
       dailyByCountry: Object.fromEntries([...results].map(([cc, r]) => [cc, r.points])),
       productionSourcesNote: note,
-      // HACKATHON SHORTCUT: influencer attribution is still city-based; adapt it to countries, then fill it here.
-      attribution: null,
+      attribution: attributeCountryLift(
+        [...results].flatMap(([cc, r]) => r.points
+          .filter(p => p.predictedExtraStreams !== null && Date.parse(p.date) >= window.start)
+          .map((p): CountryDay => ({ countryCode: cc, day: Date.parse(p.date), extra: p.predictedExtraStreams! }))),
+        new Set(countries.filter(c => c.isConverting).map(c => c.countryCode)),
+        new Set(countries.map(c => c.countryCode)),
+        COUNTRY_NAMES, [...people.values()], socialSource,
+      ),
     };
     const analysisKey = createHash("sha256").update(JSON.stringify({
       countries, waves, views, status, situation, finished, reasons, observedExtraTotal: ro.total,
@@ -93,7 +139,7 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
       if (countries.length) await tx.countryLiftEstimate.createMany({
         data: countries.map((c: CountryLiftSummary) => ({
           campaignId, country: c.country, countryCode: c.countryCode,
-          tiktokViewsShare: null, totalTiktokViews: null, totalKeywordSearches: null,
+          tiktokViewsShare: c.tiktokViewsShare, totalTiktokViews: c.totalTiktokViews, totalKeywordSearches: null,
           topKeywords: c.topKeywords.join(" | "), spotifyExtraPerDay: c.spotifyExtraPerDay,
           youtubeExtraPerDay: null, extraStreamsPerDay: c.extraStreamsPerDay,
           low: c.low, high: c.high, liftPercent: c.liftPercent, isConverting: c.isConverting,

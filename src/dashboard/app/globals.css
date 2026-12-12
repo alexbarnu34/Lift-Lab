@@ -591,6 +591,8 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .geo-bar { fill: color-mix(in srgb, var(--p-ink) 22%, var(--card)); }
 .geo-bar--spike { fill: var(--brand-terracotta); }
 .geo-cross { stroke: var(--p-ink); stroke-width: 1; opacity: .5; pointer-events: none; }
+.geo-chart__plot--weekly { min-height: 160px; }
+.geo-dot { fill: var(--p-ink); stroke: var(--card); stroke-width: 2; }
 .geo-tip {
   position: absolute; top: 24px; width: 200px; display: grid; gap: 2px; padding: var(--s-3);
   background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--r-md); font-size: var(--t-label);

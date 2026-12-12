@@ -98,16 +98,17 @@ model LabelUser {
 }
 
 model Song {
-  id               String             @id @default(cuid())
+  id               String              @id @default(cuid())
   title            String
   artist           String
-  spotifyId        String?            @map("spotify_id")
-  chartexSoundId   String?            @map("chartex_sound_id")
+  spotifyId        String?             @map("spotify_id")
+  chartexSoundId   String?             @map("chartex_sound_id")
   campaigns        Campaign[]
   controlFor       ControlSong[]
   dailyStreams     DailyStream[]
   dailySoundUsages DailySoundUsage[]
   countryDaily     SongCountryDaily[]
+  countryWeekly    SongCountryWeekly[]
   keywords         SongKeyword[]
 
   @@map("song")
@@ -136,6 +137,7 @@ model Campaign {
   chatThreads          ChatThread[]
   countryLiftEstimates CountryLiftEstimate[]
   simulatedDays        SimulatedCountryDay[]
+  influencerLiftShares InfluencerLiftShare[]
 
   @@map("campaign")
 }
@@ -156,12 +158,13 @@ model CampaignTarget {
 
 /// Personal data: keep only what the invite and the TikTok link need (MVP-12).
 model Influencer {
-  id           String               @id @default(cuid())
-  tiktokOpenId String?              @unique @map("tiktok_open_id")
-  email        String               @unique
-  displayName  String?              @map("display_name") /// only with consent
+  id           String                @id @default(cuid())
+  tiktokOpenId String?               @unique @map("tiktok_open_id")
+  email        String                @unique
+  displayName  String?               @map("display_name") /// only with consent
   campaigns    CampaignInfluencer[]
   videos       Video[]
+  liftShares   InfluencerLiftShare[]
 
   @@map("influencer")
 }
@@ -182,19 +185,20 @@ model CampaignInfluencer {
 }
 
 model Video {
-  id            String          @id @default(cuid())
-  tiktokVideoId String          @unique @map("tiktok_video_id")
-  influencerId  String          @map("influencer_id")
-  influencer    Influencer      @relation(fields: [influencerId], references: [id], onDelete: Cascade)
-  campaignId    String          @map("campaign_id")
-  campaign      Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  postedAt      DateTime        @map("posted_at")
-  shareUrl      String          @map("share_url")
+  id            String               @id @default(cuid())
+  tiktokVideoId String               @unique @map("tiktok_video_id")
+  influencerId  String               @map("influencer_id")
+  influencer    Influencer           @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  campaignId    String               @map("campaign_id")
+  campaign      Campaign             @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  postedAt      DateTime             @map("posted_at")
+  shareUrl      String               @map("share_url")
   description   String
-  linkedBy      LinkMethod      @map("linked_by")
+  linkedBy      LinkMethod           @map("linked_by")
   source        DataSource
   snapshots     VideoSnapshot[]
   anomalies     Anomaly[]
+  cityViews     VideoCityDailyView[]
 
   @@map("video")
 }
@@ -427,4 +431,57 @@ model SimulatedCountryDay {
 
   @@id([campaignId, countryCode, date])
   @@map("simulated_country_day")
+}
+
+/// Real weekly Spotify chart rows per song and country from kworb track pages (week's total streams).
+/// Kept apart from SongCountryDaily so a week's total is never read as one day's streams.
+model SongCountryWeekly {
+  songId         String     @map("song_id")
+  song           Song       @relation(fields: [songId], references: [id], onDelete: Cascade)
+  countryCode    String     @map("country_code")
+  weekDate       DateTime   @map("week_date") @db.Date /// the chart week's date as kworb lists it
+  spotifyStreams Int?       @map("spotify_streams")
+  spotifyRank    Int?       @map("spotify_rank")
+  source         DataSource
+
+  @@id([songId, countryCode, weekDate])
+  @@index([countryCode, weekDate])
+  @@map("song_country_weekly")
+}
+
+/// Per-video daily views by place (country rows: city = country name). Simulated in the demo.
+model VideoCityDailyView {
+  videoId String     @map("video_id")
+  video   Video      @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  city    String
+  country String
+  date    DateTime   @db.Date
+  views   Int
+  source  DataSource
+
+  @@id([videoId, city, date])
+  @@map("video_city_daily_view")
+}
+
+/// Kept so the table already in the database is not dropped; attribution is now computed live per country.
+model InfluencerLiftShare {
+  id                   String     @id @default(cuid())
+  campaignId           String     @map("campaign_id")
+  campaign             Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  influencerId         String     @map("influencer_id")
+  influencer           Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  liftShare            Float      @map("lift_share") /// 0..1 of the explained city lift
+  low                  Float
+  high                 Float
+  leadProbability      Float      @default(0) @map("lead_probability") /// 0..1 of resamples where they explain the most
+  confidence           Float      @default(0) /// 0..1 of resamples that give them the same role (led / helped / little)
+  cityLiftExplained    Float      @default(0) @map("city_lift_explained") /// R^2 across cities, same for the whole campaign
+  convertingViewsShare Float      @map("converting_views_share") /// 0..1 of their views seen in converting cities
+  totalViews           Int        @map("total_views")
+  method               String
+  source               DataSource
+  computedAt           DateTime   @default(now()) @map("computed_at")
+
+  @@unique([campaignId, influencerId])
+  @@map("influencer_lift_share")
 }

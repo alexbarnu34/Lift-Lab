@@ -8,7 +8,10 @@ export async function getCampaignGeoLift(ownerId: string, campaignId: string): P
     where: { id: campaignId, ownerId }, select: { start: true, isSeeded: true },
   });
   if (!campaign) throw new NotFoundError("Campaign not found");
-  if (!campaign.isSeeded) return (await runCloudCampaignAnalysis(campaignId)).geo;
+  if (!campaign.isSeeded) {
+    const { geo } = await runCloudCampaignAnalysis(campaignId);
+    return { ...geo, weeklyByCountry: await loadWeeklyHistory(campaignId) };
+  }
 
   const estimates = await db.countryLiftEstimate.findMany({
     where: { campaignId, source: "simulated" }, orderBy: { extraStreamsPerDay: "desc" },
@@ -29,7 +32,28 @@ export async function getCampaignGeoLift(ownerId: string, campaignId: string): P
       ...r, topKeywords: [], totalKeywordSearches: null, youtubeExtraPerDay: null,
     })),
     dailyByCountry, productionSourcesNote: "Simulated scenario. No observed platform geography.",
-    // HACKATHON SHORTCUT: influencer attribution is still city-based; adapt it to countries, then load it here.
+    // Demo-simulator campaigns (is_seeded) keep no per-video audience, so there is no attribution to show.
     attribution: null,
   };
+}
+
+const DAY_MS = 86_400_000;
+
+/** The song's real weekly chart rows per country for the 12 months up to the campaign's end. */
+async function loadWeeklyHistory(campaignId: string): Promise<CampaignGeoLiftView["weeklyByCountry"]> {
+  const { songId, start, durationDays } = await db.campaign.findUniqueOrThrow({
+    where: { id: campaignId }, select: { songId: true, start: true, durationDays: true },
+  });
+  const end = new Date(start.getTime() + durationDays * DAY_MS);
+  const rows = await db.songCountryWeekly.findMany({
+    where: { songId, weekDate: { gte: new Date(end.getTime() - 365 * DAY_MS), lt: end } },
+    orderBy: [{ countryCode: "asc" }, { weekDate: "asc" }],
+  });
+  const byCountry: NonNullable<CampaignGeoLiftView["weeklyByCountry"]> = {};
+  for (const r of rows) {
+    (byCountry[r.countryCode] ??= []).push({
+      week: r.weekDate.toISOString().slice(0, 10), spotifyStreams: r.spotifyStreams, spotifyRank: r.spotifyRank, source: r.source,
+    });
+  }
+  return byCountry;
 }
