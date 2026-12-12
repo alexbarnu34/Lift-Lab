@@ -1,0 +1,127 @@
+import { randomBytes } from "node:crypto";
+import type { Campaign, Song } from "@/generated/prisma/client";
+import type {
+  CampaignDetail,
+  CampaignListItem,
+  CreateCampaignRequest,
+  CreateCampaignResponse,
+  TargetMetric,
+} from "@/lib/contracts";
+import { db } from "@/lib/db";
+import { InvalidRequestError, NotFoundError } from "@/lib/errors";
+
+export const TARGET_METRICS: TargetMetric[] = ["influencers_joined", "campaign_views", "sound_creates", "extra_streams"];
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_DURATION_DAYS = 365;
+
+function toIsoDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function toListItem(campaign: Campaign & { song: Song }): CampaignListItem {
+  return {
+    id: campaign.id,
+    title: campaign.title,
+    songTitle: campaign.song.title,
+    artist: campaign.song.artist,
+    start: toIsoDate(campaign.start),
+    durationDays: campaign.durationDays,
+    isSeeded: campaign.isSeeded,
+  };
+}
+
+export async function listCampaigns(ownerId: string): Promise<CampaignListItem[]> {
+  const campaigns = await db.campaign.findMany({
+    where: { ownerId },
+    include: { song: true },
+    orderBy: { start: "desc" },
+  });
+  return campaigns.map(toListItem);
+}
+
+/** Scoped to the owner: another label's campaign id answers "not found", not "forbidden", so ids don't leak. */
+export async function getCampaign(ownerId: string, campaignId: string): Promise<CampaignDetail> {
+  const campaign = await db.campaign.findFirst({ where: { id: campaignId, ownerId }, include: { song: true } });
+  if (!campaign) throw new NotFoundError("Campaign not found");
+  return { ...toListItem(campaign), hashtag: campaign.hashtag };
+}
+
+function normalizeEmails(emails: string[]): string[] {
+  const normalized = [...new Set(emails.map((email) => email.trim().toLowerCase()).filter(Boolean))];
+  const invalid = normalized.filter((email) => !EMAIL_PATTERN.test(email));
+  if (invalid.length > 0) throw new InvalidRequestError(`Invalid email: ${invalid.join(", ")}`);
+  return normalized;
+}
+
+function parseStartDate(start: string): Date {
+  const date = new Date(`${start}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(date.getTime())) {
+    throw new InvalidRequestError("start must be a date like 2026-12-12");
+  }
+  return date;
+}
+
+function validateCreateRequest(request: CreateCampaignRequest): void {
+  if (!request.title?.trim()) throw new InvalidRequestError("title is required");
+  if (!request.songTitle?.trim() || !request.artist?.trim()) throw new InvalidRequestError("song and artist are required");
+  if (!Number.isInteger(request.durationDays) || request.durationDays < 1 || request.durationDays > MAX_DURATION_DAYS) {
+    throw new InvalidRequestError(`durationDays must be a whole number between 1 and ${MAX_DURATION_DAYS}`);
+  }
+  const metrics = (request.targets ?? []).map((target) => target.metric);
+  const hasEachMetricOnce = metrics.length === TARGET_METRICS.length && TARGET_METRICS.every((m) => metrics.includes(m));
+  if (!hasEachMetricOnce) throw new InvalidRequestError(`targets must hold exactly one goal for each of: ${TARGET_METRICS.join(", ")}`);
+  if (request.targets.some((target) => !(target.goal > 0))) throw new InvalidRequestError("every target goal must be above 0");
+}
+
+/** Unique per campaign so the TikTok import can filter an influencer's videos by it. */
+function buildHashtag(title: string): string {
+  const slug = title.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "").slice(0, 16) || "campaign";
+  return `#liftlab${slug}${randomBytes(2).toString("hex")}`;
+}
+
+function createInviteToken(): string {
+  return randomBytes(24).toString("base64url");
+}
+
+export async function createCampaign(
+  ownerId: string,
+  request: CreateCampaignRequest,
+  appBaseUrl: string,
+): Promise<CreateCampaignResponse> {
+  validateCreateRequest(request);
+  const start = parseStartDate(request.start);
+  const emails = normalizeEmails(request.influencerEmails ?? []);
+  const songTitle = request.songTitle.trim();
+  const artist = request.artist.trim();
+
+  const { campaign, invites } = await db.$transaction(async (tx) => {
+    const song =
+      (await tx.song.findFirst({ where: { title: songTitle, artist } })) ??
+      (await tx.song.create({ data: { title: songTitle, artist } }));
+    const campaign = await tx.campaign.create({
+      data: {
+        ownerId,
+        songId: song.id,
+        title: request.title.trim(),
+        hashtag: buildHashtag(request.title),
+        start,
+        durationDays: request.durationDays,
+        targets: { create: request.targets.map(({ metric, goal }) => ({ metric, goal })) },
+      },
+    });
+    const invites = [];
+    for (const email of emails) {
+      const influencer = await tx.influencer.upsert({ where: { email }, update: {}, create: { email } });
+      const inviteToken = createInviteToken();
+      await tx.campaignInfluencer.create({ data: { campaignId: campaign.id, influencerId: influencer.id, inviteToken } });
+      invites.push({ email, inviteToken });
+    }
+    return { campaign, invites };
+  });
+
+  return {
+    campaignId: campaign.id,
+    hashtag: campaign.hashtag,
+    inviteLinks: invites.map(({ email, inviteToken }) => ({ email, url: `${appBaseUrl}/invite/${inviteToken}` })),
+  };
+}
