@@ -485,6 +485,20 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .btn--tiktok { background: #000; border-color: #000; color: #fff; }
 @media (hover: hover) and (pointer: fine) { .btn--tiktok:not(:disabled):hover { background: #222; } }
 
+/* ---------- influencer invite ---------- */
+.eyebrow { font-size: var(--t-small); color: var(--p-muted); }
+.ink { color: var(--p-ink); font-weight: 600; }
+.invite__h2 { font-size: var(--t-body); font-weight: 600; }
+.consent-list span:last-child { text-align: right; }
+.steps { display: grid; gap: var(--s-3); padding-left: var(--s-5); font-size: var(--t-small); line-height: 1.55; }
+.steps li::marker { color: var(--p-accent); font-weight: 600; }
+.joined__check {
+  display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: var(--s-2); border-radius: 999px;
+  background: var(--p-ink); color: var(--p-action-ink);
+  animation: box-in 420ms var(--ease-enter) both;
+}
+.joined__check svg { width: 24px; height: 24px; }
+
 /* ---------- loading ---------- */
 .skeleton { background: var(--p-surface); border-radius: var(--r-md); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }
