@@ -14,6 +14,15 @@ export function SourceTag({ source }: { source: DataSource }) {
   );
 }
 
+/** A number whose source is tagged once for its whole row; the number itself names it on hover. */
+export function SourcedFigure({ value, format = formatInteger }: { value: SourcedNumber; format?: (n: number) => string }) {
+  return (
+    <span className="num" title={`Source: ${SOURCE_TEXT[value.source]}`}>
+      {value.value === null ? "no data" : format(value.value)}
+    </span>
+  );
+}
+
 /** A number with its source. null means no data yet: shown as "no data", never as 0. */
 export function SourcedValue({ value, format = formatInteger }: { value: SourcedNumber; format?: (n: number) => string }) {
   return (

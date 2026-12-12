@@ -1,51 +1,164 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import type { CampaignDashboard, VerdictView } from "@/lib/contracts";
+import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contracts";
 import { getDashboard, getVerdict } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
 import { InfluencerList } from "@/components/InfluencerList";
 import { TargetCard } from "@/components/TargetCard";
 import { TimeBar } from "@/components/TimeBar";
 import { VerdictBoxes } from "@/components/VerdictBoxes";
+import { ChatIcon } from "@/components/icons";
 
-// TODO(Job1): style the whole dashboard. TODO(Job2): show the final verdict automatically when isFinished.
+type VerdictState =
+  | { kind: "none" }
+  | { kind: "loading" }
+  | { kind: "error"; message: string }
+  | { kind: "shown"; verdict: VerdictView };
+
+function DashboardSkeleton() {
+  // Same blocks and heights as the loaded page, so nothing jumps when the data lands.
+  return (
+    <div className="dash__content" aria-busy="true">
+      <div className="dash__inner">
+        <div className="skeleton" style={{ height: 76 }} />
+        <div className="skeleton" style={{ height: 160 }} />
+        <div className="skeleton" style={{ height: 230 }} />
+        <div className="skeleton" style={{ height: 96 }} />
+      </div>
+    </div>
+  );
+}
+
 export default function CampaignDashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [dashboard, setDashboard] = useState<CampaignDashboard | null>(null);
-  const [verdict, setVerdict] = useState<VerdictView | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [verdict, setVerdict] = useState<VerdictState>({ kind: "none" });
   const [chatOpen, setChatOpen] = useState(false);
   const [quoted, setQuoted] = useState<string | undefined>();
 
   useEffect(() => {
-    getDashboard(id).then(setDashboard);
-    setVerdict(null);
+    setDashboard(null);
+    setLoadError(false);
+    setVerdict({ kind: "none" });
+    getDashboard(id).then(setDashboard).catch(() => setLoadError(true));
   }, [id]);
+
+  function loadVerdict(kind: VerdictKind) {
+    setVerdict({ kind: "loading" });
+    getVerdict(id, kind)
+      .then((found) => setVerdict({ kind: "shown", verdict: found }))
+      .catch(() => setVerdict({ kind: "error", message: "The verdict could not load. Try again in a few seconds." }));
+  }
+
+  // When the campaign's time is over, the final verdict shows without a click.
+  useEffect(() => {
+    if (dashboard?.isFinished) loadVerdict("final");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dashboard?.isFinished, id]);
 
   function reply(quotedText: string) {
     setQuoted(quotedText);
     setChatOpen(true);
   }
 
-  if (!dashboard) return <p>Loading...</p>;
+  if (loadError) {
+    return (
+      <div className="page">
+        <div className="empty">
+          <h1>This campaign could not load</h1>
+          <p>Refresh the page. If the database was asleep, it wakes up in a few seconds.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const campaign = dashboard?.campaign;
+  const joined = dashboard?.influencers.filter((row) => row.status === "joined").length ?? 0;
+  const pending = (dashboard?.influencers.length ?? 0) - joined;
 
   return (
-    <div className="dashboard">
-      <section>
-        <h1>{dashboard.campaign.title}</h1>
-        <p>{dashboard.campaign.songTitle} by {dashboard.campaign.artist} ({dashboard.campaign.hashtag})</p>
-        <TimeBar ratio={dashboard.timeElapsedRatio} />
-        <h2>Influencers</h2>
-        <InfluencerList influencers={dashboard.influencers} />
-        <h2>Targets</h2>
-        <div className="cards">
-          {dashboard.targets.map((target) => <TargetCard key={target.metric} target={target} />)}
+    <div className="dash" data-chat={chatOpen ? "open" : "closed"}>
+      {!dashboard || !campaign ? <DashboardSkeleton /> : (
+        <div className="dash__content">
+          <div className="dash__inner">
+            <header className="dash-head">
+              <div className="dash-head__text">
+                <p className="dash-head__eyebrow">
+                  <span>{campaign.songTitle} by {campaign.artist}</span>
+                  <span className="dot" aria-hidden="true" />
+                  <span className="mono">{campaign.hashtag}</span>
+                </p>
+                <h1>{campaign.title}</h1>
+              </div>
+              <div className="dash-head__actions">
+                <button
+                  type="button" className="btn btn--secondary" aria-expanded={chatOpen} aria-controls="campaign-chat"
+                  onClick={() => setChatOpen(!chatOpen)}
+                >
+                  <ChatIcon />{chatOpen ? "Close chat" : "Ask about this campaign"}
+                </button>
+              </div>
+            </header>
+
+            {campaign.isSeeded && (
+              <p className="banner banner--simulated">
+                This campaign runs on simulated demo data. Every number shows where it comes from.
+              </p>
+            )}
+
+            <section className="section" aria-labelledby="influencers-heading">
+              <div className="section__head">
+                <h2 id="influencers-heading">Influencers</h2>
+                <p className="section__meta"><span className="num">{joined}</span> joined · <span className="num">{pending}</span> pending</p>
+              </div>
+              <InfluencerList influencers={dashboard.influencers} hashtag={campaign.hashtag} />
+            </section>
+
+            <section className="section" aria-labelledby="targets-heading">
+              <div className="section__head">
+                <h2 id="targets-heading">Targets</h2>
+                <p className="section__meta">Status is worked out from each goal and today’s numbers</p>
+              </div>
+              <div className="targets">
+                {dashboard.targets.map((target) => <TargetCard key={target.metric} target={target} />)}
+              </div>
+            </section>
+
+            <section className="section" aria-labelledby="time-heading">
+              <div className="section__head">
+                <h2 id="time-heading">Campaign time</h2>
+                <p className="section__meta"><span className="num">{campaign.durationDays}</span> days</p>
+              </div>
+              <TimeBar
+                start={campaign.start} durationDays={campaign.durationDays}
+                ratio={dashboard.timeElapsedRatio} isFinished={dashboard.isFinished}
+              />
+              {!dashboard.isFinished && (
+                <div className="verdict-action">
+                  <button
+                    type="button" className="btn btn--primary" disabled={verdict.kind === "loading"}
+                    onClick={() => loadVerdict("intermediate")}
+                  >
+                    {verdict.kind === "shown" ? "Refresh intermediate verdict" : "See intermediate verdict"}
+                  </button>
+                  <p className="section__meta">Based on the data collected so far. The final verdict shows by itself when the campaign ends.</p>
+                </div>
+              )}
+            </section>
+
+            {verdict.kind === "loading" && <div className="skeleton" style={{ height: 240 }} aria-busy="true" />}
+            {verdict.kind === "error" && <p className="banner" role="alert">{verdict.message}</p>}
+            {verdict.kind === "shown" && <VerdictBoxes verdict={verdict.verdict} onReply={reply} />}
+          </div>
         </div>
-        <button onClick={() => getVerdict(id, "intermediate").then(setVerdict)}>Intermediate verdict</button>
-        {verdict && <VerdictBoxes verdict={verdict} onReply={reply} />}
-        <button onClick={() => setChatOpen(!chatOpen)}>{chatOpen ? "Close chat" : "Open chat"}</button>
-      </section>
-      {chatOpen && <ChatPanel campaignId={id} quotedVerdictBox={quoted} />}
+      )}
+      {chatOpen && (
+        <div id="campaign-chat" style={{ display: "contents" }}>
+          <ChatPanel campaignId={id} quotedVerdictBox={quoted} />
+        </div>
+      )}
     </div>
   );
 }
