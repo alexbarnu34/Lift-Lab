@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contracts";
 import { getDashboard, getVerdict } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
@@ -37,6 +37,8 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
   const [verdict, setVerdict] = useState<VerdictState>({ kind: "none" });
   const [chatOpen, setChatOpen] = useState(false);
   const [quoted, setQuoted] = useState<string | undefined>();
+  const verdictRef = useRef<HTMLDivElement>(null);
+  const scrollToVerdict = useRef(false);
 
   useEffect(() => {
     setDashboard(null);
@@ -46,6 +48,8 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
   }, [id]);
 
   function loadVerdict(kind: VerdictKind) {
+    // Staging: a verdict asked for with the button is brought into view; the automatic final one is not.
+    scrollToVerdict.current = kind === "intermediate";
     setVerdict({ kind: "loading" });
     getVerdict(id, kind)
       .then((found) => setVerdict({ kind: "shown", verdict: found }))
@@ -57,6 +61,13 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     if (dashboard?.isFinished) loadVerdict("final");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dashboard?.isFinished, id]);
+
+  useEffect(() => {
+    if (verdict.kind !== "shown" || !scrollToVerdict.current) return;
+    scrollToVerdict.current = false;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    verdictRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, [verdict]);
 
   function reply(quotedText: string) {
     setQuoted(quotedText);
@@ -148,9 +159,11 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
               )}
             </section>
 
-            {verdict.kind === "loading" && <div className="skeleton" style={{ height: 240 }} aria-busy="true" />}
-            {verdict.kind === "error" && <p className="banner" role="alert">{verdict.message}</p>}
-            {verdict.kind === "shown" && <VerdictBoxes verdict={verdict.verdict} onReply={reply} />}
+            <div ref={verdictRef} style={{ scrollMarginTop: 24 }}>
+              {verdict.kind === "loading" && <div className="skeleton" style={{ height: 320 }} aria-busy="true" />}
+              {verdict.kind === "error" && <p className="banner" role="alert">{verdict.message}</p>}
+              {verdict.kind === "shown" && <VerdictBoxes verdict={verdict.verdict} onReply={reply} />}
+            </div>
           </div>
         </div>
       )}

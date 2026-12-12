@@ -1,38 +1,136 @@
-import type { VerdictView } from "@/lib/contracts";
+import type { LiftRange, Situation, VerdictView } from "@/lib/contracts";
 import { SITUATION_TEXT } from "@/lib/domain/situation";
-import { SimulatedTag } from "./SimulatedTag";
+import { SURPRISING_SITUATIONS, formatDate, formatInteger, formatSigned } from "./format";
+import { ReplyIcon } from "./icons";
+import { SourceTag } from "./SourceTag";
 
 interface VerdictBoxesProps {
   verdict: VerdictView;
   onReply: (quotedText: string) => void;
 }
 
-// TODO(Job1): style. Each box has a small "reply" button that quotes the box in the chat.
+// Same rule as the analysis (src/backend/lift_lab/analysis/verdict.py): social size x converting.
+const QUADRANT: { situation: Situation; social: string; streams: string }[] = [
+  { situation: "scale", social: "Big social", streams: "streams rose" },
+  { situation: "stop_change", social: "Big social", streams: "no clear rise" },
+  { situation: "boost", social: "Small social", streams: "streams rose" },
+  { situation: "cut", social: "Small social", streams: "no clear rise" },
+];
+
+// Box 1's headline follows from the situation the analysis chose (big social = scale or stop_change).
+const BIG_SOCIAL: ReadonlySet<Situation> = new Set<Situation>(["scale", "stop_change"]);
+
+function conversionSentence(lift: LiftRange): string {
+  const range = `range ${formatSigned(lift.low)} to ${formatSigned(lift.high)} extra streams a day`;
+  return lift.noClearEffect
+    ? `No clear effect: the ${range} includes zero.`
+    : `${formatSigned(lift.extraStreamsPerDay)} extra streams a day (${range}).`;
+}
+
+/** Low-high band on an axis that always shows zero, so "includes zero" is visible at a glance. */
+function RangeChart({ lift }: { lift: LiftRange }) {
+  const min = Math.min(lift.low, 0);
+  const max = Math.max(lift.high, 0);
+  const pad = (max - min) * 0.15 || 1;
+  const from = min - pad;
+  const span = max + pad - from;
+  const percent = (value: number) => ((value - from) / span) * 100;
+  const at = (value: number) => `${percent(value)}%`;
+  // The zero label only where it can't collide with the low and high labels.
+  const showZeroLabel = Math.min(Math.abs(percent(0) - percent(lift.low)), Math.abs(percent(0) - percent(lift.high))) > 14;
+  return (
+    <div className="range" aria-hidden="true">
+      <div className="range__track">
+        <div className="range__axis" />
+        <div className="range__zero" style={{ left: at(0) }} />
+        <div className="range__band" style={{ left: at(lift.low), width: `calc(${at(lift.high)} - ${at(lift.low)})` }} />
+        {!lift.noClearEffect && <div className="range__point" style={{ left: at(lift.extraStreamsPerDay) }} />}
+      </div>
+      <div className="range__labels">
+        <span className="num" style={{ left: at(lift.low) }}>{formatSigned(lift.low)}</span>
+        {showZeroLabel && <span style={{ left: at(0) }}>0</span>}
+        <span className="num" style={{ left: at(lift.high) }}>{formatSigned(lift.high)}</span>
+      </div>
+    </div>
+  );
+}
+
+function ReplyButton({ boxName, quote, onReply }: { boxName: string; quote: string; onReply: (text: string) => void }) {
+  return (
+    <button type="button" className="box__reply" onClick={() => onReply(quote)} aria-label={`Reply about ${boxName} in the chat`}>
+      <ReplyIcon />Reply
+    </button>
+  );
+}
+
 export function VerdictBoxes({ verdict, onReply }: VerdictBoxesProps) {
-  const { conversion } = verdict;
+  const lift = verdict.conversion;
   const situation = SITUATION_TEXT[verdict.situation];
-  const conversionText = conversion.noClearEffect
-    ? `No clear effect (range ${conversion.low} to ${conversion.high} extra streams per day)`
-    : `${conversion.extraStreamsPerDay} extra streams per day (range ${conversion.low} to ${conversion.high})`;
-  const recommendationText = `${situation.label}: ${verdict.recommendation}`;
+  const isFinal = verdict.kind === "final";
+  const conversionText = conversionSentence(lift);
+
+  const quotes = {
+    social: `Social size: ${verdict.socialSize}`,
+    conversion: `Conversion: ${conversionText}`,
+    recommendation: `Recommendation (${situation.label}): ${verdict.recommendation}`,
+  };
 
   return (
-    <section className="boxes">
-      <article className="box">
-        <h3>Social size</h3>
-        <p>{verdict.socialSize}</p>
-        <button onClick={() => onReply(verdict.socialSize)}>reply</button>
-      </article>
-      <article className="box">
-        <h3>Conversion</h3>
-        <p>{conversionText}<SimulatedTag source={conversion.source} /></p>
-        <button onClick={() => onReply(conversionText)}>reply</button>
-      </article>
-      <article className="box">
-        <h3>Recommendation</h3>
-        <p>{recommendationText}</p>
-        <button onClick={() => onReply(recommendationText)}>reply</button>
-      </article>
+    <section className="section verdict" aria-labelledby="verdict-heading">
+      <div className="verdict-head">
+        <h2 id="verdict-heading">{isFinal ? "Final verdict" : "Intermediate verdict"}</h2>
+        <p className="section__meta">
+          {isFinal ? "The campaign is over" : "From the data collected so far"} · computed {formatDate(verdict.computedAt)}
+          <SourceTag source={lift.source} />
+        </p>
+      </div>
+
+      <div className="boxes">
+        <article className="card box" style={{ animationDelay: "0ms" }}>
+          <ReplyButton boxName="social size" quote={quotes.social} onReply={onReply} />
+          <h3 className="box__label"><span className="box__index">1</span>Social size</h3>
+          <p className="box__big">{BIG_SOCIAL.has(verdict.situation) ? "Big reach" : "Small reach"}</p>
+          <p className="box__text">{verdict.socialSize}</p>
+          <p className="box__note">Measured on the views of the campaign’s hashtag videos, not on streams.</p>
+        </article>
+
+        <article className="card box" style={{ animationDelay: "60ms" }}>
+          <ReplyButton boxName="conversion" quote={quotes.conversion} onReply={onReply} />
+          <h3 className="box__label"><span className="box__index">2</span>Conversion<SourceTag source={lift.source} /></h3>
+          {lift.noClearEffect ? (
+            <p className="box__big">No clear effect</p>
+          ) : (
+            <p className="box__big">
+              <span className="num">{formatSigned(lift.extraStreamsPerDay)}</span>
+              <span className="box__unit"> streams a day</span>
+            </p>
+          )}
+          <RangeChart lift={lift} />
+          <p className="box__note">
+            {lift.noClearEffect
+              ? `The range ${formatSigned(lift.low)} to ${formatSigned(lift.high)} includes zero, so we can’t say the campaign moved streams.`
+              : `Likely between ${formatInteger(lift.low)} and ${formatInteger(lift.high)} extra streams a day, compared with similar songs without a campaign.`}
+          </p>
+        </article>
+
+        <article className="card box" style={{ animationDelay: "120ms" }}>
+          <ReplyButton boxName="the recommendation" quote={quotes.recommendation} onReply={onReply} />
+          <h3 className="box__label"><span className="box__index">3</span>Recommendation</h3>
+          <p className="box__big box__big--accent">{situation.label}</p>
+          <p className="box__text">{verdict.recommendation}</p>
+          <div className="quadrant" role="img" aria-label={`${situation.label} is one of four situations: social size against conversion.`}>
+            {QUADRANT.map((cell) => (
+              <span key={cell.situation} className="quadrant__cell" aria-current={cell.situation === verdict.situation ? "true" : undefined}>
+                <strong>{SITUATION_TEXT[cell.situation].label}</strong>
+                <span className="quadrant__hint">{cell.social}, {cell.streams}</span>
+              </span>
+            ))}
+          </div>
+          {SURPRISING_SITUATIONS.has(verdict.situation) && (
+            <p className="box__note box__note--flag">This is where gut feeling usually misreads the result.</p>
+          )}
+        </article>
+      </div>
     </section>
   );
 }
