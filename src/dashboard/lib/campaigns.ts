@@ -115,7 +115,7 @@ export async function createCampaign(
         id: request.songId, spotifyId: { not: null },
         title: { equals: songTitle, mode: "insensitive" },
         artist: { equals: artist, mode: "insensitive" },
-        countryDaily: { some: { source: "kworb", spotifyStreams: { gt: 0 } } },
+        countryDaily: { some: { source: { in: ["kworb", "spotify_charts"] }, spotifyStreams: { gt: 0 } } },
       },
       take: 2,
     });
@@ -177,7 +177,7 @@ export async function searchCatalogSongs(query?: string, limit = 30): Promise<Ca
   const songs = await db.song.findMany({
     where: {
       spotifyId: { not: null },
-      countryDaily: { some: { source: "kworb", spotifyStreams: { gt: 0 } } },
+      countryDaily: { some: { source: { in: ["kworb", "spotify_charts"] }, spotifyStreams: { gt: 0 } } },
       OR: q ? [
         { title: { contains: q, mode: "insensitive" } },
         { artist: { contains: q, mode: "insensitive" } },
@@ -185,7 +185,7 @@ export async function searchCatalogSongs(query?: string, limit = 30): Promise<Ca
     },
     include: {
       keywords: { where: { source: "youtube_autocomplete", countryCode: "RO" }, orderBy: { rank: "asc" }, take: 6 },
-      countryDaily: { where: { source: "kworb", spotifyStreams: { gt: 0 } },
+      countryDaily: { where: { source: { in: ["kworb", "spotify_charts"] }, spotifyStreams: { gt: 0 } },
         select: { countryCode: true, date: true }, orderBy: { date: "asc" } },
     },
     orderBy: [{ artist: "asc" }, { title: "asc" }],

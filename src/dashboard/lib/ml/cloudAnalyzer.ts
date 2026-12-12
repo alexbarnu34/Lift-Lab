@@ -44,7 +44,7 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
     const finished = window.until >= window.end;
     if (!finished && window.until > window.start) {
       const latest = await tx.songCountryDaily.findFirst({
-        where: { countryCode: "RO", source: "kworb", spotifyStreams: { gt: 0 },
+        where: { countryCode: "RO", source: { in: ["kworb", "spotify_charts"] }, spotifyStreams: { gt: 0 },
           date: { gte: new Date(window.until - 3 * DAY), lt: new Date(window.until) } },
         orderBy: { date: "desc" }, select: { date: true },
       });
@@ -52,16 +52,16 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
     }
     const date = { gte: new Date(window.start - PRE_DAYS * DAY), lt: new Date(window.until) };
     const target = await tx.songCountryDaily.findMany({
-      where: { songId, source: "kworb", date,
+      where: { songId, source: { in: ["kworb", "spotify_charts"] }, date,
         OR: [{ spotifyStreams: { gt: 0 } }, { youtubeWindowDays: { gt: 0 } }] }, orderBy: [{ countryCode: "asc" }, { date: "asc" }],
     });
     const markets = [...new Set(target.map(r => r.countryCode))];
     const eligible = markets.filter(cc => target.some(r =>
       r.countryCode === cc && r.date.getTime() === window.until - DAY && r.spotifyStreams && window.until >= window.start + 3 * DAY));
     const controls = eligible.length ? await tx.songCountryDaily.findMany({
-      where: { date, source: "kworb", countryCode: { in: eligible }, spotifyStreams: { gt: 0 },
+      where: { date, source: { in: ["kworb", "spotify_charts"] }, countryCode: { in: eligible }, spotifyStreams: { gt: 0 },
         songId: { not: songId }, song: { artist: { not: campaign.song.artist, mode: "insensitive" } } },
-      select: { songId: true, countryCode: true, date: true, spotifyStreams: true },
+      select: { songId: true, countryCode: true, date: true, spotifyStreams: true, source: true },
       orderBy: [{ songId: "asc" }, { date: "asc" }],
     }) : [];
     const others = controls.length ? await tx.campaign.findMany({
@@ -186,6 +186,6 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
       }
       await tx.campaign.update({ where: { id: campaignId }, data: { analysisKey } });
     }
-    return { geo, status, views, socialSource, total: ro.total, waves, finished };
+    return { geo, status, views, socialSource, total: ro.total, streamSource: ro.summary?.source, waves, finished };
   }, { timeout: 20_000 });
 }

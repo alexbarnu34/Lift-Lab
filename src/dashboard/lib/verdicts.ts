@@ -9,9 +9,11 @@ import { findStreamSource } from "@/lib/sources";
 export async function getLatestVerdict(ownerId: string, campaignId: string, kind: VerdictKind): Promise<VerdictView> {
   const campaign = await db.campaign.findFirst({ where: { id: campaignId, ownerId }, select: { songId: true, isSeeded: true } });
   if (!campaign) throw new NotFoundError("Campaign not found");
+  let analyzedSource;
   if (!campaign.isSeeded) {
     const analysis = await runCloudCampaignAnalysis(campaignId);
     if (analysis.status !== "ready") throw new NotFoundError(analysis.status);
+    analyzedSource = analysis.streamSource;
   }
   const verdict = await db.verdict.findFirst({
     where: { campaignId, kind },
@@ -30,7 +32,7 @@ export async function getLatestVerdict(ownerId: string, campaignId: string, kind
       high: lift.high,
       noClearEffect: isNoClearEffect(lift.low, lift.high),
       confidence: lift.positiveShare,
-      source: await findStreamSource(campaign.songId, campaign.isSeeded),
+      source: analyzedSource ?? await findStreamSource(campaign.songId, campaign.isSeeded),
     },
     situation: verdict.situation,
     recommendation: verdict.reason,

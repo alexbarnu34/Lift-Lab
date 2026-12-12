@@ -121,7 +121,7 @@ export async function getCampaignDashboard(ownerId: string, campaignId: string, 
     influencers_joined: sourced(joined, stored.isSeeded || live?.socialSource === "simulated" ? "simulated" : "tiktok"),
     campaign_views: live ? sourced(live.views, live.socialSource) : sumCampaignViews(videos),
     sound_creates: await sumSoundCreates(stored.songId, stored.start, stored.durationDays, now),
-    extra_streams: live ? sourced(live.total, "kworb") : await estimateExtraStreams(campaignId, elapsedDays, streamSource),
+    extra_streams: live ? sourced(live.total, live.streamSource ?? streamSource) : await estimateExtraStreams(campaignId, elapsedDays, streamSource),
   };
   const timeElapsedRatio = calculateTimeElapsedRatio(stored.start, stored.durationDays, now);
 

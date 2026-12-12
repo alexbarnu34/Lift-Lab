@@ -19,6 +19,7 @@ enum DataSource {
   chartex
   tiktok
   simulated
+  spotify_charts /// Official Spotify Daily Top Songs CSV
   kaggle /// Kaggle "Top Spotify Songs in 73 Countries": daily top-50 ranks, no stream counts
 
   @@map("data_source")
@@ -363,9 +364,11 @@ model SongCountryDaily {
   date              DateTime   @db.Date
   spotifyStreams    Int?       @map("spotify_streams")
   spotifyRank       Int?       @map("spotify_rank")
-  youtubeViews      Int?       @map("youtube_views")
-  youtubeRank       Int?       @map("youtube_rank")
-  youtubeWindowDays Int?       @map("youtube_window_days") // null for unverifiable legacy snapshots
+  youtubeViews       Int?       @map("youtube_views")
+  youtubeRank        Int?       @map("youtube_rank")
+  youtubeShortsViews Int?       @map("youtube_shorts_views")
+  youtubeShortsRank  Int?       @map("youtube_shorts_rank")
+  youtubeWindowDays  Int?       @map("youtube_window_days") // null for unverifiable legacy snapshots
   source            DataSource
 
   @@id([songId, countryCode, date])

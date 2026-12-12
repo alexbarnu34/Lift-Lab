@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Literal
 
-DataSource = Literal["kworb", "chartex", "tiktok", "simulated", "kaggle"]
+DataSource = Literal["kworb", "chartex", "tiktok", "simulated", "kaggle", "spotify_charts"]
 Platform = Literal["tiktok", "instagram"]
 
 

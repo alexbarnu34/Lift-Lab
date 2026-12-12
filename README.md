@@ -77,3 +77,30 @@ Migrations are run by Job 2 only: `cd src/dashboard && npm run db:migrate -- --n
 - Rules for AI agents and the team: [CLAUDE.md](CLAUDE.md).
 - Only Job 2 changes the database schema.
 - `main` must always demo and always deploy to Vercel. Keep PRs small.
+
+## Spotify Daily Top Songs CSV
+
+For dated regional exports from Spotify Charts, keep the CSV files in a local
+directory. The importer accepts names like `regional-ro-daily-2026-12-10.csv`
+or `ro-daily-2026-12-10.csv`. The markets are RO, AT, DE, ES, IT, GB, FR, US,
+NL, BE and IE.
+Run from `src/backend`.
+
+For authorized automated exports, install Playwright with
+`python -m pip install playwright`. Run
+`python -m lift_lab.jobs.download_spotify_charts --plan` to see the pilot URLs.
+Run the same command without `--plan` to download one day per market into
+`Downloads/SpotifyCSV`. The script opens Chrome with a dedicated local profile
+for Spotify sign-in. Set `--start`, `--end` and `--directory` as needed.
+
+```sh
+python -m lift_lab.jobs.import_spotify_charts --directory path/to/exports --start 2025-12-11 --end 2026-12-10
+```
+
+The command reports missing days and short charts per market. After applying
+the Spotify Charts source migration, repeat with `--apply` to import. If the
+source published fewer than 200 tracks on a verified day, use `--allow-short`.
+The loader uses the Spotify track ID, takes precedence over existing chart
+ranks and streams for matching observations, and preserves YouTube fields.
+Use chart dates in UTC and leave days when a track was outside the chart
+without a Spotify observation.

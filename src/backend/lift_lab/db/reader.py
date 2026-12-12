@@ -464,6 +464,6 @@ def _time_elapsed_ratio(start_day: date, duration_days: int, now_day: date) -> f
 
 
 def _as_source(raw: str) -> DataSource:
-    if raw not in ("kworb", "chartex", "tiktok", "simulated"):
+    if raw not in ("kworb", "chartex", "tiktok", "simulated", "kaggle", "spotify_charts"):
         raise ValueError(f"Unknown data_source value {raw!r}")
     return raw  # type: ignore[return-value]
