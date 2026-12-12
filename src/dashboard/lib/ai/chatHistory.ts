@@ -54,18 +54,3 @@ function toThreadTitle(question: string): string {
   const oneLine = question.replace(/\s+/g, " ").trim();
   return oneLine.length <= THREAD_TITLE_LENGTH ? oneLine : `${oneLine.slice(0, THREAD_TITLE_LENGTH - 1)}…`;
 }
-
-/** Offline history for working without a database: nothing is kept between requests. */
-export class MockChatHistory implements ChatHistory {
-  async readTurns(): Promise<ChatTurn[]> {
-    return [];
-  }
-
-  async saveExchange(_campaignId: string, threadId: string | undefined): Promise<string> {
-    return threadId ?? "mock-thread";
-  }
-}
-
-export function createChatHistory(): ChatHistory {
-  return process.env.DATABASE_URL ? new DatabaseChatHistory() : new MockChatHistory();
-}
