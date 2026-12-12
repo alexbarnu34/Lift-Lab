@@ -15,6 +15,17 @@ type VerdictState =
   | { kind: "error"; message: string }
   | { kind: "shown"; verdict: VerdictView };
 
+// HACKATHON SHORTCUT: lib/api.ts throws a plain Error whose message ends in the HTTP status.
+// Proper fix (Job 2): an ApiError with a status field, so pages can tell "none yet" from "failed".
+function isNotFound(error: unknown): boolean {
+  return error instanceof Error && /: 404$/.test(error.message);
+}
+
+const NO_VERDICT_YET: Record<VerdictKind, string> = {
+  intermediate: "No verdict yet: the analysis has not run for this campaign.",
+  final: "The final verdict is not ready yet. It appears once the analysis runs after the campaign ends.",
+};
+
 function DashboardSkeleton() {
   // Same blocks and heights as the loaded page, so nothing jumps when the data lands.
   return (
@@ -53,7 +64,12 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     setVerdict({ kind: "loading" });
     getVerdict(id, kind)
       .then((found) => setVerdict({ kind: "shown", verdict: found }))
-      .catch(() => setVerdict({ kind: "error", message: "The verdict could not load. Try again in a few seconds." }));
+      .catch((error) =>
+        setVerdict({
+          kind: "error",
+          message: isNotFound(error) ? NO_VERDICT_YET[kind] : "The verdict could not load. Try again in a few seconds.",
+        }),
+      );
   }
 
   // When the campaign's time is over, the final verdict shows without a click.

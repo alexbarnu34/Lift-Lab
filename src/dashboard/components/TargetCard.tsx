@@ -34,7 +34,9 @@ function distanceToGoal(target: TargetCardView, unit: string): string {
   const value = target.current.value;
   if (value === null) return "Waiting for the first data";
   if (value >= target.goal) return "Goal reached";
-  return `${formatInteger(target.goal - value)} ${unit} to go`;
+  const left = target.goal - value;
+  // "1 influencer to go", never "1 influencers": the units are all regular plurals.
+  return `${formatInteger(left)} ${left === 1 ? unit.replace(/s$/, "") : unit} to go`;
 }
 
 function ProgressRing({ target }: { target: TargetCardView }) {
