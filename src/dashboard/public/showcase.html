@@ -188,6 +188,22 @@
   #method .method__row { margin-top: var(--s-8); }
   @media (max-width: 639px) { #method .frame { --ratio: 110%; } }
 </style>
+<style>
+/* Scrollbars in the app's colours: a thin maroon pill on a clear track, no arrow buttons. */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+::-webkit-scrollbar-thumb {
+  background-color: rgba(90, 31, 14, 0.22); border-radius: 999px;
+  border: 3px solid transparent; background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: rgba(90, 31, 14, 0.42); }
+::-webkit-scrollbar-thumb:active { background-color: rgba(90, 31, 14, 0.55); }
+/* Firefox has no ::-webkit-scrollbar; the standard properties give it the same colours. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: rgba(90, 31, 14, 0.3) transparent; }
+}
+</style>
 </head>
 <body>
 <!-- type: software (a measurement app for label marketers)
