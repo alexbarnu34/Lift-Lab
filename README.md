@@ -1,14 +1,46 @@
-# Lift Lab MVP docs (Hackstage 2026)
+# Lift Lab
 
-MVP scope agreed on 8 Dec 2026, updated 9 Dec (MVP-12: creators connect their TikTok once and post natively). Read in this order:
+Lift Lab tells a label marketer how much of the money spent on a TikTok campaign turned into real streams, and where to put the next euro. It covers Romania only. The demo runs on simulated data, and every screen labels it as simulated.
 
-1. `doc/00-discovery/decision-log.md` — the 12 MVP decisions and why (start here)
-2. `doc/01-requirements/requirements.md` — what the MVP must do
-3. `doc/01-requirements/user-stories.md` — stories with Given / When / Then
-4. `doc/02-process/definition-of-done.md` — when a story counts as done
-5. `doc/03-design/system-design.md` — stack, data model, lift method, screens, open points
+## Repo layout
 
-`doc/00-discovery/lift-lab-decision-log-history.md` is the full history of the idea (28 Nov – 9 Dec).
-`CLAUDE.md` is the notes file for AI coding agents.
+- `src/dashboard/`: Next.js (TypeScript) app with Prisma on Neon Postgres. Deployed to Vercel.
+- `src/backend/`: Python seed scripts and lift analysis (`lift_lab` package, tests in `tests/`).
+- `doc/`: decisions, requirements, user stories, definition of done, system design.
+- `CLAUDE.md`: notes for AI coding agents.
 
-Copy `doc/`, `CLAUDE.md` and this README into the repo root.
+## Quick start
+
+1. Copy `.env.example` to `src/dashboard/.env` and to `src/backend/.env`, and fill in `DATABASE_URL` (your own Neon branch).
+2. Install:
+   ```
+   cd src/dashboard && npm install
+   cd src/backend && pip install -e ".[dev]"
+   ```
+3. Create the tables (applies the committed migrations; `npm install` already ran `prisma generate`):
+   ```
+   cd src/dashboard && npm run db:deploy
+   ```
+4. Run the app:
+   ```
+   cd src/dashboard && npm run dev
+   ```
+5. Seed the demo data (simulated, deterministic; once, on an empty database):
+   ```
+   cd src/backend && python -m lift_lab.jobs.seed_demo
+   ```
+   Add `--dry-run` to try it without a database.
+6. Run the tests:
+   ```
+   cd src/dashboard && npm test
+   cd src/backend && python -m pytest -q
+   ```
+
+Migrations are run by Job 2 only: `cd src/dashboard && npm run db:migrate -- --name <change>`.
+
+## Team rules
+
+- Who does what, and the branch per job: [doc/04-team/work-split.md](doc/04-team/work-split.md).
+- Rules for AI agents and the team: [CLAUDE.md](CLAUDE.md).
+- Only Job 2 changes the database schema.
+- `main` must always demo and always deploy to Vercel. Keep PRs small.

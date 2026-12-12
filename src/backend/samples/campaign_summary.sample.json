@@ -1,0 +1,89 @@
+{
+  "campaign": {
+    "title": "Demo campaign A (finished)",
+    "song": "Demo Song A (simulated)",
+    "artist": "Demo Artist",
+    "start": "2026-10-21",
+    "durationDays": 21,
+    "timeElapsedRatio": 1.0
+  },
+  "targets": [
+    {
+      "metric": "influencers_joined",
+      "goal": 3.0,
+      "current": {
+        "value": 2,
+        "source": "simulated"
+      },
+      "status": "in_progress"
+    },
+    {
+      "metric": "campaign_views",
+      "goal": 500000.0,
+      "current": {
+        "value": 283510,
+        "source": "simulated"
+      },
+      "status": "in_progress"
+    },
+    {
+      "metric": "sound_creates",
+      "goal": 2000.0,
+      "current": {
+        "value": 1454,
+        "source": "simulated"
+      },
+      "status": "in_progress"
+    },
+    {
+      "metric": "extra_streams",
+      "goal": 50000.0,
+      "current": {
+        "value": 44316,
+        "source": "simulated"
+      },
+      "status": "in_progress"
+    }
+  ],
+  "waves": [
+    {
+      "date": "2026-10-27",
+      "size": 3.0,
+      "timing": "followed"
+    },
+    {
+      "date": "2026-11-05",
+      "size": 1.0,
+      "timing": "came_first"
+    }
+  ],
+  "lift": {
+    "extraStreamsPerDay": 2110.2874895614486,
+    "low": 1831.522224272361,
+    "high": 2404.781194110714,
+    "noClearEffect": false,
+    "source": "simulated"
+  },
+  "verdict": {
+    "kind": "final",
+    "computedAt": "2026-11-19T00:00:00",
+    "socialSize": "The campaign videos have 283,510 views in total: a big social reach.",
+    "conversion": {
+      "extraStreamsPerDay": 2110.2874895614486,
+      "low": 1831.522224272361,
+      "high": 2404.781194110714,
+      "noClearEffect": false,
+      "source": "simulated"
+    },
+    "situation": "scale",
+    "recommendation": "The videos reached many people and streams rose beyond doubt: put more budget into this."
+  },
+  "influencers": {
+    "joined": 2,
+    "invited": 1,
+    "videos": 3
+  },
+  "sources": [
+    "simulated"
+  ]
+}
