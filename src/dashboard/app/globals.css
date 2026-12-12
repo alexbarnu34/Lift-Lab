@@ -314,7 +314,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .target__visual svg { width: 72px; height: 72px; }
 .target__icon { position: absolute; inset: 0; display: grid; place-items: center; }
 .target__icon svg { width: 34px; height: 34px; }
-.glyph-base { fill: color-mix(in oklch, var(--p-ink) 28%, var(--card)); }
+.glyph-base { fill: var(--p-ink); }
 .glyph-ink { fill: var(--p-ink); }
 .target__label { font-family: var(--font-text), system-ui, sans-serif; font-size: var(--t-small); font-weight: 500; letter-spacing: 0; color: var(--p-muted); }
 .target__value {
