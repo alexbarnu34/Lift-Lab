@@ -1,10 +1,14 @@
 import type { DataSource, SourcedNumber } from "@/lib/contracts";
 import { SOURCE_TEXT, formatInteger } from "./format";
 
-/** Names a real source next to a number (kworb, chartex, tiktok). Simulated data carries no mark on screen:
- *  HACKATHON SHORTCUT, see withoutSimulatedMarks in format.ts. */
+// Sources that carry no tag on screen (team decision): simulated demo data, and the kworb chart mirror,
+// whose name means nothing to a marketer. The hover title still names the source.
+// HACKATHON SHORTCUT: see withoutSimulatedMarks in format.ts.
+const UNTAGGED: ReadonlySet<DataSource> = new Set(["simulated", "kworb"]);
+
+/** Names a real source next to a number (chartex, tiktok, kaggle). */
 export function SourceTag({ source }: { source: DataSource }) {
-  if (source === "simulated") return null;
+  if (UNTAGGED.has(source)) return null;
   return <span className="source-tag" title={`Source: ${SOURCE_TEXT[source]}`}>{source}</span>;
 }
 

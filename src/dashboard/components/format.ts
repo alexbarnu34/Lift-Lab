@@ -60,7 +60,7 @@ export const TIMING_TEXT: Record<TimingResult, string> = {
 };
 
 export const SOURCE_TEXT: Record<DataSource, string> = {
-  kworb: "kworb (Spotify RO chart)",
+  kworb: "Spotify RO chart",
   chartex: "Chartex",
   tiktok: "TikTok",
   simulated: "simulated data",
