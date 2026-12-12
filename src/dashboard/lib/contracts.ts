@@ -45,7 +45,12 @@ export interface CreateCampaignRequest {
   targets: { metric: TargetMetric; goal: number }[]; // exactly 4, one per metric
   influencerEmails: string[];
 }
-export interface InviteLink { email: string; url: string }
+export interface InviteLink {
+  email: string;
+  url: string;
+  /** true when the invite email was handed to Gmail; false = not sent (no email set up, or it failed): copy the link from the screen. */
+  emailSent: boolean;
+}
 export interface CreateCampaignResponse { campaignId: string; hashtag: string; inviteLinks: InviteLink[] }
 
 // ---------- dashboard (GET /api/campaigns/[id]/dashboard) ----------
