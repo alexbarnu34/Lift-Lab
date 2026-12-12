@@ -11,13 +11,13 @@
 <meta property="og:image" content="/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#f7efe7">
+<meta name="theme-color" content="#e8dcd0">
 <!-- <link rel="canonical" href="https://[the team's domain]/"> -->
 <meta name="site-kind" content="software">
 <meta name="page-type" content="software">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..700&family=Funnel+Sans:wght@400..600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/system.css">
 <link rel="stylesheet" href="assets/ui/cards.css">
 <link rel="stylesheet" href="assets/motion/motion.css">
@@ -27,16 +27,17 @@
 <!-- the client's own colours (start.mjs brand): sand grounds, terracotta action, cobalt ink -->
 <style>
 :root {
-  --p-bg: #f7efe7; --p-surface: #eedfcf; --p-ink: #0c455b; --p-muted: #3f5d68;
-  --p-accent: #7a3e26; --p-accent-ink: #f7efe7; --p-action: #7a3e26; --p-action-ink: #f7efe7;
-  --p-inv-bg: #0c455b; --p-inv-surface: #215064; --p-inv-ink: #f7efe7; --p-inv-muted: #b6bebf;
-  --p-inv-accent: #f7efe7; --p-inv-accent-ink: #0c455b; --p-inv-action: #f7efe7; --p-inv-action-ink: #0c455b;
-  --font-display: "Funnel Display", system-ui, sans-serif;
-  --font-text: "Funnel Sans", system-ui, sans-serif;
+  /* The app's palette (app/globals.css): rose-taupe ground, warm paper cards, maroon ink and actions. */
+  --p-bg: #e8dcd0; --p-surface: #ddcdbf; --p-ink: #5a1f0e; --p-muted: #6b5446;
+  --p-accent: #5a1f0e; --p-accent-ink: #f3ebe4; --p-action: #5a1f0e; --p-action-ink: #f3ebe4;
+  --p-inv-bg: #5a1f0e; --p-inv-surface: #6e2d1a; --p-inv-ink: #f3ebe4; --p-inv-muted: #dcc6b8;
+  --p-inv-accent: #f3ebe4; --p-inv-accent-ink: #5a1f0e; --p-inv-action: #f3ebe4; --p-inv-action-ink: #5a1f0e;
+  --font-display: "Lexend", system-ui, sans-serif;
+  --font-text: "Lexend", system-ui, sans-serif;
   --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --display-weight: 400;
-  --display-tracking: -0.03em;
-  --display-tracking-xl: -0.04em;
+  --display-tracking: -0.02em;
+  --display-tracking-xl: -0.03em;
   --ly-scale: 0.98;
 }
 </style>
@@ -51,9 +52,9 @@
 <!-- page CSS: only inside the visuals. The pieces redraw Lift Lab's own screens (src/dashboard/components). -->
 <style>
   /* Lift Lab's app palette, shared by every drawn screen */
-  .ll { --ll-card: #fffcf8; --ll-sand: #eedfcf; --ll-ink: #0c455b; --ll-muted: #3f5d68; --ll-terra: #7a3e26;
-        --ll-line: color-mix(in oklch, #0c455b 13%, transparent); color: var(--ll-ink); font-family: var(--font-text); }
-  .ll .tag { display: inline-block; font: 400 .78em/1.5 var(--font-mono); padding: 0 .5em; border-radius: 4px; background: color-mix(in oklch, #7a3e26 12%, #fffcf8); color: var(--ll-terra); white-space: nowrap; }
+  .ll { --ll-card: #faf6f1; --ll-sand: #ddcdbf; --ll-ink: #5a1f0e; --ll-muted: #6b5446; --ll-terra: #5a1f0e;
+        --ll-line: color-mix(in srgb, #5a1f0e 13%, transparent); color: var(--ll-ink); font-family: var(--font-text); }
+  .ll .tag { display: inline-block; font: 400 .78em/1.5 var(--font-mono); padding: 0 .5em; border-radius: 4px; background: color-mix(in srgb, #5a1f0e 12%, #faf6f1); color: var(--ll-terra); white-space: nowrap; }
   .ll .st { display: inline-flex; align-items: center; gap: .45em; font-weight: 500; white-space: nowrap; }
   .ll .st::before { content: ""; width: .55em; height: .55em; border-radius: 50%; background: currentColor; }
   .ll .st--done { color: var(--ll-ink); }
@@ -71,14 +72,14 @@
   .ll .range { position: relative; height: 1.6em; }
   .ll .range::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--ll-line); }
   .ll .range .zero { position: absolute; top: 10%; bottom: 10%; border-left: 1px dashed var(--ll-muted); }
-  .ll .range .band { position: absolute; top: 30%; bottom: 30%; border-radius: 99px; background: color-mix(in oklch, #0c455b 30%, #fffcf8); }
+  .ll .range .band { position: absolute; top: 30%; bottom: 30%; border-radius: 99px; background: color-mix(in srgb, #5a1f0e 30%, #faf6f1); }
   .ll .range .point { position: absolute; top: 12%; bottom: 12%; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ll-ink); }
   .ll .quad { display: grid; grid-template-columns: 1fr 1fr; gap: .35em; }
-  .ll .quad span { padding: .5em .6em; border-radius: 6px; background: color-mix(in oklch, #eedfcf 55%, #fffcf8); line-height: 1.3; }
+  .ll .quad span { padding: .5em .6em; border-radius: 6px; background: color-mix(in srgb, #ddcdbf 55%, #faf6f1); line-height: 1.3; }
   .ll .quad b { display: block; font-weight: 500; }
   .ll .quad small { color: var(--ll-muted); font-size: .86em; }
-  .ll .quad [data-on] { background: var(--ll-terra); color: #fffcf8; }
-  .ll .quad [data-on] small { color: color-mix(in oklch, #fffcf8 82%, #7a3e26); }
+  .ll .quad [data-on] { background: var(--ll-terra); color: #faf6f1; }
+  .ll .quad [data-on] small { color: color-mix(in srgb, #faf6f1 82%, #5a1f0e); }
 
   /* hero collage: the pieces are sized in % of the collage and their text in container units */
   .ly-collage { container-type: inline-size; }
@@ -102,23 +103,23 @@
   .pc .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4cqw; }
   .pc .stats b { display: block; font: 400 4cqw/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
   .pc .stats small { color: var(--ll-muted); }
-  .pc .q { justify-self: end; max-width: 86%; background: var(--ll-ink); color: #fffcf8; padding: 1.6cqw 2.4cqw; border-radius: 2.4cqw 2.4cqw .6cqw 2.4cqw; }
-  .pc .a { max-width: 92%; background: color-mix(in oklch, #eedfcf 55%, #fffcf8); padding: 1.6cqw 2.4cqw; border-radius: 2.4cqw 2.4cqw 2.4cqw .6cqw; }
+  .pc .q { justify-self: end; max-width: 86%; background: var(--ll-ink); color: #faf6f1; padding: 1.6cqw 2.4cqw; border-radius: 2.4cqw 2.4cqw .6cqw 2.4cqw; }
+  .pc .a { max-width: 92%; background: color-mix(in srgb, #ddcdbf 55%, #faf6f1); padding: 1.6cqw 2.4cqw; border-radius: 2.4cqw 2.4cqw 2.4cqw .6cqw; }
   .pc--chat { padding-bottom: 12cqw; }   /* the pause disc sits on this piece's lower right corner */
   @media (max-width: 639px) { .ly-collage .pc { padding: 3cqw; gap: 1.2cqw; } .pc .hide-sm { display: none; } }
 
   /* the app window: Lift Lab's dashboard, the sidebar beside the open campaign */
-  .app.ui { --fx-bg: #fffcf8; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+  .app.ui { --fx-bg: #faf6f1; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
   .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
   .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
-  .app .side { height: 100%; padding: 20px 16px; display: grid; align-content: start; gap: 12px; background: #f3e6d8; font-size: 13px; }
+  .app .side { height: 100%; padding: 20px 16px; display: grid; align-content: start; gap: 12px; background: #ddcdbf; font-size: 13px; }
   .app .side__brand { display: flex; align-items: center; gap: 8px; font: 400 18px/1 var(--font-display); }
   /* The team's LiftLab wordmark (logo.png, white on transparent) as a mask, in the text colour of where it sits. */
   .ll-logo { display: inline-block; width: 132px; aspect-ratio: 776 / 160; background: currentColor;
     -webkit-mask: url("/logo.png") left center / contain no-repeat; mask: url("/logo.png") left center / contain no-repeat; }
   .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .app .side__brand i { width: 14px; height: 14px; border-radius: 50%; border: 4px solid var(--ll-terra); }
-  .app .side__new { height: 36px; border-radius: 8px; background: var(--ll-terra); color: #fffcf8; display: grid; place-items: center; font-weight: 500; }
+  .app .side__new { height: 36px; border-radius: 8px; background: var(--ll-terra); color: #faf6f1; display: grid; place-items: center; font-weight: 500; }
   .app .side__camp { padding: 8px 10px; border-radius: 8px; display: grid; gap: 2px; }
   .app .side__camp[aria-current] { background: var(--ll-card); box-shadow: 0 0 0 1px var(--ll-line); }
   .app .side__camp b { font-weight: 500; font-size: 14px; }
@@ -152,7 +153,7 @@
   @media (max-width: 639px) { .app .open { padding: 16px; } .app .open__btn, .app .tgt .st, .app .open .h4 span { display: none; } }
 
   /* verdict cards: one situation each, drawn as Lift Lab's recommendation box */
-  #verdicts .panel { --p-h: 360px; --ground-bg: #eedfcf; }
+  #verdicts .panel { --p-h: 360px; --ground-bg: #ddcdbf; }
   #verdicts .panel { background-image: none; flex: 0 0 auto; height: var(--p-h); }   /* flat: the client rules out gradients */
   #verdicts .panel::before { display: none; }
   #verdicts .stage > .at-rise { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100% - 48px)); }
@@ -164,12 +165,12 @@
 
   /* the chat on the dark band: Lift Lab's chat panel */
   #chat .frame { --ratio: 80%; background: var(--p-inv-surface); border: 0; }
-  .chatwin { width: 100%; color: #0c455b; border-radius: 16px; background: var(--ll-card); padding: 20px; display: grid; gap: 14px; font-size: 14px; line-height: 1.45; box-shadow: 0 24px 60px -30px rgb(0 0 0 / .6); }
+  .chatwin { width: 100%; color: #5a1f0e; border-radius: 16px; background: var(--ll-card); padding: 20px; display: grid; gap: 14px; font-size: 14px; line-height: 1.45; box-shadow: 0 24px 60px -30px rgb(0 0 0 / .6); }
   .chatwin__head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--ll-line); padding-bottom: 12px; }
   .chatwin__head b { font: 400 18px/1.2 var(--font-display); font-weight: 400; }
-  .chatwin .chatwin__quote { border-left: 3px solid var(--ll-terra); padding: 6px 10px; background: color-mix(in oklch, #eedfcf 55%, #fffcf8); border-radius: 0 8px 8px 0; }
-  .chatwin .q { justify-self: end; max-width: 86%; background: var(--ll-ink); color: #fffcf8; padding: 10px 14px; border-radius: 14px 14px 4px 14px; }
-  .chatwin .a { max-width: 92%; background: color-mix(in oklch, #eedfcf 55%, #fffcf8); padding: 10px 14px; border-radius: 14px 14px 14px 4px; display: grid; gap: 6px; }
+  .chatwin .chatwin__quote { border-left: 3px solid var(--ll-terra); padding: 6px 10px; background: color-mix(in srgb, #ddcdbf 55%, #faf6f1); border-radius: 0 8px 8px 0; }
+  .chatwin .q { justify-self: end; max-width: 86%; background: var(--ll-ink); color: #faf6f1; padding: 10px 14px; border-radius: 14px 14px 4px 14px; }
+  .chatwin .a { max-width: 92%; background: color-mix(in srgb, #ddcdbf 55%, #faf6f1); padding: 10px 14px; border-radius: 14px 14px 14px 4px; display: grid; gap: 6px; }
   .chatwin .meta { font-size: 13px; color: var(--ll-muted); }
   .chatwin .input { display: flex; gap: 8px; }
   .chatwin .input span { flex: 1; white-space: nowrap; height: 44px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--ll-line); padding: 0 14px; display: flex; align-items: center; color: var(--ll-muted); }
@@ -177,7 +178,7 @@
   #chat .stage > .at-rise { left: 50%; top: 56px; transform: translateX(-50%); width: min(400px, calc(100% - 48px)); }
   @media (max-width: 639px) { #chat .stage > .at-rise { top: 24px; } .chatwin .chatwin__quote { display: none; } }
 
-  #method .frame { --ratio: 80%; background: #fffcf8; }
+  #method .frame { --ratio: 80%; background: #faf6f1; }
   .consent { max-width: 400px; padding: 20px; border-radius: 12px; background: var(--ll-card); border: 1px solid var(--ll-line); display: grid; gap: 12px; font-size: 14px; }
   .consent__head { display: flex; align-items: center; gap: 10px; }
   .consent__head b { font-weight: 500; }
@@ -192,8 +193,8 @@
 <!-- type: software (a measurement app for label marketers)
      deal: hero triptych, nav nav-cards dealt -> nav-centre (no photographs for the picture cards), close close-word,
      footer footer-dark, rhythm dark-band, buttons tonal -> solid (the app's own buttons are solid), mark ring,
-     palette: the client's own colours (sand #dfbfa0, terracotta #7a3e26, cobalt #0c455b) through start.mjs brand,
-     pairing funnel (Funnel Display + Funnel Sans, as in the app); grounds: flat (the hero's topglow and the
+     palette: the app's own colours (rose-taupe #e8dcd0, paper #faf6f1, maroon #5a1f0e, app/globals.css),
+     type: Lexend + DM Mono, as in the app; grounds: flat (the hero's topglow and the
      grain-gradient effect are left out: the client rules out gradients and grain)
      moments: marquee-row, the last row of #method -->
 <header class="nav nav--centre">
