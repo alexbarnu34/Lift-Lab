@@ -10,6 +10,7 @@ import type {
   WaveSummary,
 } from "@/lib/contracts";
 import { getCampaign, TARGET_METRICS } from "@/lib/campaigns";
+import { runCloudCampaignAnalysis } from "@/lib/ml/cloudAnalyzer";
 import { db } from "@/lib/db";
 import { calculateExtraStreamsSoFar, countElapsedDays } from "@/lib/domain/lift";
 import { calculateTargetStatus } from "@/lib/domain/targetStatus";
@@ -44,10 +45,10 @@ function toVideoSummary(video: VideoWithLatestSnapshot): VideoSummary {
   };
 }
 
-async function loadVideos(campaignId: string): Promise<VideoWithLatestSnapshot[]> {
+async function loadVideos(campaignId: string, start: Date, until: Date): Promise<VideoWithLatestSnapshot[]> {
   return db.video.findMany({
-    where: { campaignId },
-    include: { snapshots: { orderBy: { capturedAt: "desc" }, take: 1 } },
+    where: { campaignId, postedAt: { gte: start, lt: until } },
+    include: { snapshots: { where: { capturedAt: { gte: start, lt: until } }, orderBy: { capturedAt: "desc" }, take: 1 } },
     orderBy: { postedAt: "asc" },
   });
 }
@@ -108,22 +109,25 @@ export async function getCampaignDashboard(ownerId: string, campaignId: string, 
     where: { id: campaignId },
     select: { songId: true, start: true, durationDays: true, isSeeded: true, targets: true },
   });
+  const live = stored.isSeeded ? null : await runCloudCampaignAnalysis(campaignId, now);
   const elapsedDays = countElapsedDays(stored.start, stored.durationDays, now);
-  const videos = await loadVideos(campaignId);
+  const until = new Date(Math.min(now.getTime() + 1, stored.start.getTime() + stored.durationDays * MS_PER_DAY));
+  const videos = await loadVideos(campaignId, stored.start, until);
   const influencers = await loadInfluencerRows(campaignId, videos);
   const streamSource = await findStreamSource(stored.songId, stored.isSeeded);
 
   const joined = influencers.filter((row) => row.status === "joined").length;
   const currents: Record<TargetMetric, SourcedNumber> = {
-    influencers_joined: sourced(joined, stored.isSeeded ? "simulated" : "tiktok"),
-    campaign_views: sumCampaignViews(videos),
+    influencers_joined: sourced(joined, stored.isSeeded || live?.socialSource === "simulated" ? "simulated" : "tiktok"),
+    campaign_views: live ? sourced(live.views, live.socialSource) : sumCampaignViews(videos),
     sound_creates: await sumSoundCreates(stored.songId, stored.start, stored.durationDays, now),
-    extra_streams: await estimateExtraStreams(campaignId, elapsedDays, streamSource),
+    extra_streams: live ? sourced(live.total, "kworb") : await estimateExtraStreams(campaignId, elapsedDays, streamSource),
   };
   const timeElapsedRatio = calculateTimeElapsedRatio(stored.start, stored.durationDays, now);
 
   return {
     campaign,
+    analysisStatus: live?.status,
     influencers,
     targets: [...stored.targets]
       .sort((a, b) => TARGET_METRICS.indexOf(a.metric) - TARGET_METRICS.indexOf(b.metric))

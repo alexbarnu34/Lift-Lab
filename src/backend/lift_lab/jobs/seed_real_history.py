@@ -1,109 +1,102 @@
-"""Wipe old campaigns/mock rows from Neon and load the 1-year real multi-country song & keyword catalog.
-
-Leaves 0 pre-created campaigns in Neon: only the demo LabelUser (`demo@liftlab.test`),
-the 350+ real songs (shared song_id across all countries), their real YouTube Autocomplete keywords,
-and the 1-year daily Spotify Top 200 + YouTube Top 100 history (`song_country_daily` + RO `daily_stream`).
-"""
+"""Incremental, atomic catalog import. No changes to campaigns, users, invites or demo data."""
 from __future__ import annotations
 
+import argparse
 import json
+from datetime import date
 from pathlib import Path
+from typing import Any
 
-from lift_lab.config import DEFAULT_DEMO_LABEL, read_demo_email, read_demo_password_hash
-from lift_lab.db.writer import DatabaseWriter, connect, new_id
-from lift_lab.jobs.demo_dataset import stable_id
-from lift_lab.jobs.fetch_real_history import CACHE_ROOT
+from psycopg.types.json import Jsonb
+
+from lift_lab.db.writer import connect, new_id
+from lift_lab.jobs.fetch_real_history import BUNDLE, TARGET_COUNTRIES
 
 
 def song_db_id(spotify_id: str) -> str:
     return f"sp_{spotify_id}"
 
 
-def seed_clean_real_history(bundle_path: Path | None = None) -> None:
-    path = bundle_path or (CACHE_ROOT / "real_multicountry_1y.json")
-    if not path.exists():
-        raise FileNotFoundError(f"Real dataset bundle not found at {path}; run fetch_real_history first.")
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    songs = payload["songs"]
-    keywords_by_song = payload["keywords_by_song"]
-    daily_rows = payload["daily_rows"]
+def prepare_catalog(payload: dict[str, Any]) -> tuple[list[tuple], list[tuple], list[dict]]:
+    if payload.get("version") != 2:
+        raise ValueError("Rebuild with fetch_real_history first. Legacy snapshot dates are unverified.")
+    songs = [(song_db_id(s["spotify_id"]), s["title"], s["artist"], s["spotify_id"]) for s in payload["songs"]]
+    known = {s[-1] for s in songs}
+    keywords = []
+    for sid, items in payload["keywords_by_song"].items():
+        if sid not in known:
+            raise ValueError("Unknown keyword recording")
+        for item in items:
+            if item.get("source") != "youtube_autocomplete":
+                raise ValueError("Unverified keyword")
+            keywords.append((new_id(), song_db_id(sid), item["country_code"], item["keyword"], item["rank"]))
+    rows = []
+    seen = set()
+    for sid, cc, day, sp, rank, yt, yr in payload["daily_rows"]:
+        key = (sid, cc, day)
+        window = payload["youtube_windows"].get(f"{sid}:{cc}:{day}")
+        date.fromisoformat(day)
+        if key in seen or sid not in known or cc not in TARGET_COUNTRIES:
+            raise ValueError(f"Bad chart identity {key}")
+        if (sp is None and yt is None) or (sp is not None and (sp <= 0 or not rank or not 1 <= rank <= 200)):
+            raise ValueError(f"Invalid chart observation {key}")
+        if yt is not None and (window not in (1, 2) or not yr or not 1 <= yr <= 100 or yt <= 0):
+            raise ValueError(f"Unverified YouTube snapshot {key}")
+        seen.add(key)
+        rows.append(dict(sid=song_db_id(sid), cc=cc, day=day, sp=sp, sr=rank, yt=yt, yr=yr, days=window))
+    if not rows:
+        raise ValueError("Empty import")
+    return songs, keywords, rows
 
-    email = read_demo_email()
-    pwd_hash = read_demo_password_hash()
 
-    with connect() as connection:
-        with connection.cursor() as cur:
-            # Wipe all old campaigns, influencers, videos, verdicts, and old simulated songs cleanly.
+def import_history(bundle_path: Path = BUNDLE, *, dry_run: bool = False) -> None:
+    songs, keywords, rows = prepare_catalog(json.loads(bundle_path.read_text(encoding="utf-8")))
+    print(f"{len(songs)} recordings, {len(keywords)} suggestions, {len(rows)} chart rows")
+    if dry_run:
+        return
+    with connect() as connection, connection.cursor() as cur:
+        cur.executemany(
+            """INSERT INTO song (id, title, artist, spotify_id) VALUES (%s, %s, %s, %s)
+               ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, artist=EXCLUDED.artist
+               WHERE song.spotify_id=EXCLUDED.spotify_id""", songs,
+        )
+        cur.executemany(
+            """INSERT INTO song_keyword (id, song_id, country_code, keyword, rank, source)
+               VALUES (%s, %s, %s, %s, %s, 'youtube_autocomplete')
+               ON CONFLICT (song_id, country_code, keyword) DO UPDATE
+               SET rank=EXCLUDED.rank, source=EXCLUDED.source""", keywords,
+        )
+        for offset in range(0, len(rows), 1500):
             cur.execute(
-                "TRUNCATE TABLE chat_message, chat_thread, verdict, lift_estimate, timing_check, anomaly, wave, "
-                "video_snapshot, video, campaign_influencer, influencer, campaign_target, control_song, "
-                "country_lift_estimate, campaign, song_keyword, song_country_daily, daily_sound_usage, "
-                "daily_stream, song CASCADE"
+                """WITH incoming AS (
+                   SELECT * FROM jsonb_to_recordset(%s)
+                   AS x(sid text, cc text, day date, sp integer, sr integer, yt integer, yr integer, days integer)
+                ), merged AS (
+                   INSERT INTO song_country_daily AS d
+                     (song_id, country_code, date, spotify_streams, spotify_rank,
+                      youtube_views, youtube_rank, youtube_window_days, source)
+                   SELECT sid, cc, day, sp, sr, yt, yr, days, 'kworb' FROM incoming
+                   ON CONFLICT (song_id,country_code,date) DO UPDATE SET
+                     spotify_streams=COALESCE(EXCLUDED.spotify_streams, d.spotify_streams),
+                     spotify_rank=COALESCE(EXCLUDED.spotify_rank, d.spotify_rank),
+                     youtube_views=COALESCE(EXCLUDED.youtube_views, d.youtube_views),
+                     youtube_rank=COALESCE(EXCLUDED.youtube_rank, d.youtube_rank),
+                     youtube_window_days=COALESCE(EXCLUDED.youtube_window_days, d.youtube_window_days)
+                   WHERE d.source='kworb'
+                   RETURNING song_id, country_code, date, spotify_streams, spotify_rank
+                )
+                INSERT INTO daily_stream (song_id, date, streams, rank, source)
+                SELECT song_id, date, spotify_streams, spotify_rank, 'kworb'
+                FROM merged WHERE country_code='RO' AND spotify_streams IS NOT NULL
+                ON CONFLICT (song_id,date) DO UPDATE SET streams=EXCLUDED.streams, rank=EXCLUDED.rank
+                WHERE daily_stream.source='kworb'""",
+                (Jsonb(rows[offset:offset + 1500]),),
             )
-
-        writer = DatabaseWriter(connection)
-        writer.upsert_label_user(email, pwd_hash, DEFAULT_DEMO_LABEL, id=stable_id("label-user"))
-
-        with connection.cursor() as cur:
-            # 1. Bulk load canonical songs (exact same song_id across all 11 countries).
-            with cur.copy("COPY song (id, title, artist, spotify_id) FROM STDIN") as copy:
-                for s in songs:
-                    sid = s["spotify_id"]
-                    copy.write_row((song_db_id(sid), s["title"], s["artist"], sid))
-
-            # 2. Bulk load real YouTube Autocomplete keywords per song.
-            seen_kw: set[tuple[str, str, str]] = set()
-            kw_count = 0
-            with cur.copy(
-                "COPY song_keyword (id, song_id, country_code, keyword, rank, source) FROM STDIN"
-            ) as copy:
-                for sid, kw_items in keywords_by_song.items():
-                    db_sid = song_db_id(sid)
-                    for item in kw_items:
-                        cc = str(item["country_code"])
-                        kw = str(item["keyword"]).strip()
-                        dedup_key = (db_sid, cc, kw.lower())
-                        if not kw or dedup_key in seen_kw:
-                            continue
-                        seen_kw.add(dedup_key)
-                        copy.write_row((new_id(), db_sid, cc, kw, int(item["rank"]), "kworb"))
-                        kw_count += 1
-
-            # 3. Deduplicate & bulk load 1-year multi-country daily Spotify Top 200 + YouTube Top 100 rows.
-            merged_daily: dict[tuple[str, str, str], tuple[int | None, int | None, int | None, int | None]] = {}
-            for sid, cc, iso_day, sp_streams, sp_rank, yt_views, yt_rank in daily_rows:
-                key = (song_db_id(sid), cc, iso_day)
-                if key in merged_daily:
-                    prev_sp, prev_sr, prev_yt, prev_yr = merged_daily[key]
-                    merged_daily[key] = (
-                        sp_streams if sp_streams is not None else prev_sp,
-                        sp_rank if sp_rank is not None else prev_sr,
-                        yt_views if yt_views is not None else prev_yt,
-                        yt_rank if yt_rank is not None else prev_yr,
-                    )
-                else:
-                    merged_daily[key] = (sp_streams, sp_rank, yt_views, yt_rank)
-
-            with cur.copy(
-                "COPY song_country_daily (song_id, country_code, date, spotify_streams, spotify_rank, "
-                "youtube_views, youtube_rank, source) FROM STDIN"
-            ) as copy:
-                for (db_sid, cc, iso_day), (sp_s, sp_r, yt_v, yt_r) in merged_daily.items():
-                    copy.write_row((db_sid, cc, iso_day, sp_s, sp_r, yt_v, yt_r, "kworb"))
-
-            # 4. Mirror Romania Spotify Top 200 daily streams into `daily_stream` so existing DiD queries work.
-            ro_count = 0
-            with cur.copy("COPY daily_stream (song_id, date, streams, rank, source) FROM STDIN") as copy:
-                for (db_sid, cc, iso_day), (sp_s, sp_r, _, _) in merged_daily.items():
-                    if cc == "RO" and sp_s is not None and sp_s > 0:
-                        copy.write_row((db_sid, iso_day, sp_s, sp_r, "kworb"))
-                        ro_count += 1
-
-    print(
-        f"Cleanly seeded Neon (0 campaigns): {len(songs)} real songs, {kw_count} YouTube keywords, "
-        f"{len(merged_daily):,} multi-country daily chart rows ({ro_count:,} RO daily_stream rows)."
-    )
 
 
 if __name__ == "__main__":
-    seed_clean_real_history()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--bundle", type=Path, default=BUNDLE)
+    args = parser.parse_args()
+    import_history(args.bundle, dry_run=args.dry_run)

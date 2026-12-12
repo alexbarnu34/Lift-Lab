@@ -50,7 +50,7 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
   const quotes = {
     cities: `Where it worked: ${best.map((c) => `${c.country} ${formatSigned(c.extraStreamsPerDay)} a day (${signedPercent(c.liftPercent)})`).join(", ")}; empty views in ${empty.map((c) => c.country).join(", ") || "no country"}.`,
     influencers: attribution
-      ? `Who drove it: ${attribution.influencers.map((i) => `${i.name} ${percent(i.liftShare)} of the city lift (${CONVERSION_PILL[i.conversion].label.toLowerCase()} conversion)`).join(", ")}.`
+      ? `Who drove it: ${attribution.influencers.map((i) => `${i.name} ${percent(i.liftShare)} of the country lift (${CONVERSION_PILL[i.conversion].label.toLowerCase()} conversion)`).join(", ")}.`
       : "Who drove it: no influencer attribution yet.",
     nextEuro: `Where to put the next euro: ${actions.map((a) => a.text).join(" ")}`,
   };
@@ -96,7 +96,7 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
           {empty.length > 0 && (
             <p className="box__note">
               <b className="detail__flag">Empty views:</b>{" "}
-              {empty.map((c) => `${c.country} (${percent(c.tiktokViewsShare)} of views)`).join(", ")}. Views there did not turn into streams.
+              {empty.map((c) => (c.tiktokViewsShare == null ? c.country : `${c.country} (${percent(c.tiktokViewsShare)} of views)`)).join(", ")}. Views there did not turn into streams.
             </p>
           )}
           {onSeeCities && (
@@ -110,10 +110,12 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
           {attribution && front ? (
             <>
               <p className="detail__lede">
-                {leader ? <><b>{leader.name}</b> led the city lift.</> : <>Not clear yet who led: {front.name} is first in {confidencePercent(front.leadProbability)} of resamples.</>}
+                {attribution.basis === "small_gains"
+                  ? <>No country rose clearly, so this splits only the small daily gains: weak evidence.</>
+                  : leader ? <><b>{leader.name}</b> led the country lift.</> : <>Not clear yet who led: {front.name} is first in {confidencePercent(front.leadProbability)} of resamples.</>}
               </p>
               <p className="box__note">
-                Confidence {confidencePercent(front.leadProbability)} · their views explain {percent(attribution.cityLiftExplained)} of the daily rises in city streams
+                Confidence {confidencePercent(front.leadProbability)} · their views explain {percent(attribution.cityLiftExplained)} of the daily rises in country streams
               </p>
               <ul className="detail-rows">
                 {attribution.influencers.map((i) => (
@@ -124,10 +126,12 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
                   </li>
                 ))}
               </ul>
-              <p className="box__note">Share of the city lift each influencer’s reach explains.</p>
+              <p className="box__note">{attribution.basis === "small_gains" ? "Share of the small daily gains" : "Share of the country lift"} each influencer’s reach explains.</p>
             </>
           ) : (
-            <p className="box__note">No per-influencer city data yet, so we can’t split the lift between influencers.</p>
+            <p className="box__note">{geo.countries.some((c) => c.isConverting)
+              ? "No per-influencer country data yet, so we can’t split the lift between influencers."
+              : "No country gained streams, so there is no lift to split between influencers."}</p>
           )}
         </article>
 

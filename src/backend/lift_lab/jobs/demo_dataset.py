@@ -8,24 +8,22 @@ Dates are anchored so DATA_END matches the Hackstage demo window (12-13 Dec 2026
 from __future__ import annotations
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
 from lift_lab.adapters.simulated import (
+    CitySpec,
     PlantedLift,
     SimulatedCityPanelSource,
     SimulatedSoundUsageSource,
     SimulatedStreamSource,
     SimulatedVideo,
-    SimulatedVideoCityViewsSource,
     SimulatedVideoStatsSource,
     daily_views_from_snapshots,
-    daily_views_per_video,
-    sum_city_views_by_day,
 )
 from lift_lab.analysis.lift import detect_weak_control
 from lift_lab.jobs.run_analysis import AnalysisResult, analyse_campaign
-from lift_lab.ports import DailyCityInputRow, DailySoundUsageRow, DailyStreamRow, VideoCityViewRow, VideoSnapshotRow
+from lift_lab.ports import DailyCityInputRow, DailySoundUsageRow, DailyStreamRow, VideoSnapshotRow
 
 SEED = 42
 DATA_START = date(2026, 10, 14)
@@ -75,7 +73,7 @@ class CampaignRecord:
 
     @property
     def analysis_end(self) -> date:
-        return self.end if self.is_finished else DATA_END
+        return self.end - timedelta(days=1) if self.is_finished else DATA_END
 
 
 @dataclass(frozen=True)
@@ -121,13 +119,6 @@ class DemoDataset:
     videos: list[VideoRecord]
     snapshots: dict[str, list[VideoSnapshotRow]]  # by tiktok_video_id
     city_rows: dict[str, list[DailyCityInputRow]]  # by campaign_id
-    video_city_rows: dict[str, list[VideoCityViewRow]]  # by tiktok_video_id
-
-    def influencer_by_video(self, campaign_id: str) -> dict[str, str]:
-        return {v.tiktok_video_id: v.influencer_id for v in self.campaign_videos(campaign_id)}
-
-    def campaign_video_city_rows(self, campaign_id: str) -> list[VideoCityViewRow]:
-        return [r for v in self.campaign_videos(campaign_id) for r in self.video_city_rows[v.tiktok_video_id]]
 
     def song(self, song_id: str) -> SongRecord:
         return next(s for s in self.songs if s.id == song_id)
@@ -161,12 +152,15 @@ _CONTROL_BASELINES = {
 
 def build_demo_dataset() -> DemoDataset:
     song_a, song_b = stable_id("song-campaign-a"), stable_id("song-campaign-b")
+    song_c, song_d = stable_id("song-campaign-c"), stable_id("song-campaign-d")
     controls = {stable_id(name): base for name, base in _CONTROL_BASELINES.items()}
     weak_control_id = stable_id("control-4")
 
     songs = [
         SongRecord(song_a, "Noapte Alba (simulated)", "Demo Artist RO"),
         SongRecord(song_b, "Ultimul Tren (simulated)", "Demo Artist RO"),
+        SongRecord(song_c, "Ecou (simulated)", "Demo Artist RO"),
+        SongRecord(song_d, "Fara Semnal (simulated)", "Demo Artist RO"),
     ]
     songs += [
         SongRecord(stable_id(name), f"Control Song {idx} (simulated)", "Various RO")
@@ -207,7 +201,18 @@ def build_demo_dataset() -> DemoDataset:
         ),
     ]
 
-    baselines = {song_a: 10_000.0, song_b: 7_500.0, **controls}
+    for suffix, song_id, title in [
+        ("c", song_c, "Ecou - Viral hook"),
+        ("d", song_d, "Fara Semnal - Pilot"),
+    ]:
+        campaigns.append(CampaignRecord(
+            id=stable_id(f"campaign-{suffix}"), song_id=song_id,
+            title=f"{title} (finished)", hashtag=f"#liftlabdemo{suffix}",
+            start=date(2026, 11, 12), duration_days=21, is_finished=True, targets=_TARGETS_A,
+            planted_lift=PlantedLift(start_day=date(2026, 11, 12), relative_lift=0.0),
+        ))
+    campaigns = [replace(c, title=f"[SIMULATED] {c.title}") for c in campaigns]
+    baselines = {song_a: 10_000.0, song_b: 7_500.0, song_c: 9_000.0, song_d: 8_500.0, **controls}
     lifts = {c.song_id: c.planted_lift for c in campaigns}
     control_sound_spikes = {
         weak_control_id: {date(2026, 11, 4): 5.0, date(2026, 11, 5): 6.0, date(2026, 11, 6): 4.5}
@@ -215,7 +220,7 @@ def build_demo_dataset() -> DemoDataset:
 
     streams = SimulatedStreamSource(baselines, lifts, seed=SEED, chart_floor=RO_TOP200_FLOOR)
     usage = SimulatedSoundUsageSource(
-        {song_a: 45.0, song_b: 32.0, **{k: 20.0 for k in controls}},
+        {song_a: 45.0, song_b: 32.0, song_c: 95.0, song_d: 12.0, **{k: 20.0 for k in controls}},
         lifts,
         seed=SEED,
         sound_spikes=control_sound_spikes,
@@ -241,30 +246,18 @@ def build_demo_dataset() -> DemoDataset:
         )
         for c in campaigns
     }
-    video_city_source = SimulatedVideoCityViewsSource(
-        daily_views_per_video([s for rows in snapshots.values() for s in rows]),
-        audience_by_video=_AUDIENCE_BY_VIDEO,
-        seed=SEED,
+    # One simulated series per country. Never overwrite several cities sharing a country key.
+    markets = (
+        CitySpec("Romania", "RO", 0.80, 0.73, 0.34),
+        CitySpec("United Kingdom", "GB", 0.09, 0.12, 0.35),
+        CitySpec("Italy", "IT", 0.06, 0.09, 0.27),
+        CitySpec("Spain", "ES", 0.05, 0.06, 0.00),
     )
-    video_city_rows = {
-        v.tiktok_video_id: video_city_source.fetch_video_city_views(
-            [v.tiktok_video_id], DATA_START, _campaign(campaigns, v.campaign_id).analysis_end
-        )
-        for v in videos
-    }
-    city_views_by_song = {
-        c.song_id: sum_city_views_by_day(
-            r for v in videos if v.campaign_id == c.id for r in video_city_rows[v.tiktok_video_id]
-        )
-        for c in campaigns
-    }
-    city_source = SimulatedCityPanelSource(
-        baselines, daily_views_by_song, seed=SEED, city_views_by_song=city_views_by_song
-    )
-    city_rows = {
-        c.id: city_source.fetch_daily_city_panel(c.song_id, DATA_START, c.analysis_end)
-        for c in campaigns
-    }
+    city_rows = {}
+    for c in campaigns:
+        panel = markets if c.song_id in (song_a, song_b) else tuple(replace(m, conversion_strength=0) for m in markets)
+        source = SimulatedCityPanelSource(baselines, daily_views_by_song, cities=panel, seed=SEED)
+        city_rows[c.id] = source.fetch_daily_city_panel(c.song_id, DATA_START, c.analysis_end)
     return DemoDataset(
         label_user_id=stable_id("label-user"),
         songs=songs,
@@ -278,7 +271,6 @@ def build_demo_dataset() -> DemoDataset:
         videos=videos,
         snapshots=snapshots,
         city_rows=city_rows,
-        video_city_rows=video_city_rows,
     )
 
 
@@ -311,9 +303,6 @@ def _build_influencers(campaigns: list[CampaignRecord]) -> tuple[list[Influencer
         InfluencerRecord(stable_id("influencer-1"), "ana@example.test", "Ana (simulated)", "sim_open_id_1"),
         InfluencerRecord(stable_id("influencer-2"), "bogdan@example.test", "Bogdan (simulated)", "sim_open_id_2"),
         InfluencerRecord(stable_id("influencer-3"), "carla@example.test", None, None),  # invited, not joined
-        InfluencerRecord(stable_id("influencer-4"), "daria@example.test", "Daria (simulated)", "sim_open_id_4"),
-        InfluencerRecord(stable_id("influencer-5"), "emil@example.test", "Emil (simulated)", "sim_open_id_5"),
-        InfluencerRecord(stable_id("influencer-6"), "florin@example.test", "Florin (simulated)", "sim_open_id_6"),
     ]
     invites: list[InviteRecord] = []
     for campaign in campaigns:
@@ -339,46 +328,11 @@ _VIDEO_PLAN = [
     ("v2", 0, 1, date(2026, 11, 3), 5_000.0, {date(2026, 11, 6): 6.0, date(2026, 11, 7): 5.0}),
     ("v3", 0, 0, date(2026, 11, 10), 4_500.0, {date(2026, 11, 14): 7.0}),
     ("v4", 1, 0, date(2026, 11, 29), 2_600.0, {date(2026, 12, 4): 7.0}),
+    ("v6", 2, 0, date(2026, 11, 13), 14_000.0, {date(2026, 11, 19): 12.0}),
+    ("v7", 2, 1, date(2026, 11, 14), 9_500.0, {date(2026, 11, 19): 8.0}),
+    ("v8", 3, 0, date(2026, 11, 13), 800.0, {date(2026, 11, 19): 4.0}),
     ("v5", 1, 1, date(2026, 11, 30), 2_200.0, {date(2026, 12, 4): 6.0}),
-    # Three more creators (MVP-17) without spikes, so the waves and the national verdicts stay as before.
-    ("v6", 0, 3, date(2026, 11, 4), 2_400.0, {}),
-    ("v7", 0, 4, date(2026, 11, 8), 2_600.0, {}),
-    ("v8", 0, 5, date(2026, 11, 5), 2_400.0, {}),
-    ("v9", 1, 3, date(2026, 12, 1), 550.0, {}),
-    ("v10", 1, 4, date(2026, 12, 2), 500.0, {}),
-    ("v11", 1, 5, date(2026, 12, 1), 550.0, {}),
 ]
-
-
-# The planted attribution story (MVP-17): Ana's audience is strong in Cluj, Timisoara and Iasi, Bogdan's in
-# Cluj and Constanta but barely in Timisoara. Timisoara converts and Constanta does not, so the
-# cross-city attribution must credit Ana. Each other creator owns one telling city: Daria Milan (diaspora,
-# converts), Emil Craiova (converts, small), Florin Madrid (does not). Multipliers scale each city's
-# typical TikTok share.
-_ANA_AUDIENCE = {
-    "Cluj-Napoca": 1.7, "Timisoara": 2.6, "Iasi": 2.4, "Constanta": 0.4,
-    "Madrid": 0.2, "Milan": 0.4, "London": 0.7, "Craiova": 0.4,
-}
-_BOGDAN_AUDIENCE = {
-    "Cluj-Napoca": 1.7, "Timisoara": 0.12, "Iasi": 0.3, "Constanta": 2.4,
-    "Madrid": 0.2, "Milan": 0.4, "London": 0.7, "Craiova": 0.4,
-}
-_DARIA_AUDIENCE = {"London": 6.0, "Milan": 8.0, "Madrid": 1.0, "Bucharest": 0.5}
-_EMIL_AUDIENCE = {"Craiova": 12.0, "Bucharest": 1.0, "Cluj-Napoca": 0.3, "Timisoara": 0.3, "Iasi": 0.5}
-_FLORIN_AUDIENCE = {"Madrid": 16.0, "Constanta": 1.0, "Cluj-Napoca": 0.3, "Timisoara": 0.3}
-_AUDIENCE_BY_VIDEO = {
-    "sim_video_v1": _ANA_AUDIENCE,
-    "sim_video_v2": _BOGDAN_AUDIENCE,
-    "sim_video_v3": _ANA_AUDIENCE,
-    "sim_video_v4": _ANA_AUDIENCE,
-    "sim_video_v5": _BOGDAN_AUDIENCE,
-    "sim_video_v6": _DARIA_AUDIENCE,
-    "sim_video_v7": _EMIL_AUDIENCE,
-    "sim_video_v8": _FLORIN_AUDIENCE,
-    "sim_video_v9": _DARIA_AUDIENCE,
-    "sim_video_v10": _EMIL_AUDIENCE,
-    "sim_video_v11": _FLORIN_AUDIENCE,
-}
 
 
 def _build_videos(
@@ -429,6 +383,4 @@ def analyse_demo_campaign(
         campaign.start,
         weak_control_flags=[c.is_weak for c in controls],
         city_rows=city_panel,
-        video_city_rows=[r for r in dataset.campaign_video_city_rows(campaign.id) if r.day <= end_day],
-        influencer_by_video=dataset.influencer_by_video(campaign.id),
     )

@@ -53,7 +53,7 @@ export function buildNextEuroActions(
 
   const emptyCountries = countries.filter((c) => !c.isConverting);
   if (emptyCountries.length > 0) {
-    const share = emptyCountries.reduce((sum, c) => sum + c.tiktokViewsShare, 0);
+    const share = emptyCountries.reduce((sum, c) => sum + (c.tiktokViewsShare ?? 0), 0);
     const emptyCreators = (attribution?.influencers ?? []).filter((i) => i.conversion === "very_low").map((i) => i.name);
     const who = emptyCreators.length > 0 ? `, and of ${listNames(emptyCreators)}, whose views landed mostly there` : "";
     actions.push({

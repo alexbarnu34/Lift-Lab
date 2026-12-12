@@ -76,10 +76,10 @@ def build_campaign_summary(dataset: DemoDataset, campaign: CampaignRecord, resul
                 "countryCode": c.country,
                 "tiktokViewsShare": c.tiktok_views_share,
                 "totalTiktokViews": c.total_tiktok_views,
-                "totalKeywordSearches": max(10, round(c.total_tiktok_views * 0.04)),
-                "topKeywords": [dataset.song(campaign.song_id).title],
+                "totalKeywordSearches": None,
+                "topKeywords": [],
                 "spotifyExtraPerDay": _clean_int_or_float(c.extra_streams_per_day),
-                "youtubeExtraPerDay": 0,
+                "youtubeExtraPerDay": None,
                 "extraStreamsPerDay": _clean_int_or_float(c.extra_streams_per_day),
                 "low": _clean_int_or_float(c.low),
                 "high": _clean_int_or_float(c.high),
@@ -106,7 +106,7 @@ def _elapsed_ratio(campaign: CampaignRecord) -> float:
 def _target_cards(
     dataset: DemoDataset, campaign: CampaignRecord, result: AnalysisResult, joined: int
 ) -> list[dict[str, Any]]:
-    days_running = max(0, (campaign.analysis_end - campaign.start).days)
+    days_running = max(0, (min(DATA_END, campaign.end) - campaign.start).days)
     creates = sum(
         r.creates
         for r in dataset.usage_rows[campaign.song_id]

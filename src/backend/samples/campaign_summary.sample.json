@@ -1,6 +1,6 @@
 {
   "campaign": {
-    "title": "Noapte Alba - Autumn Push (finished)",
+    "title": "[SIMULATED] Noapte Alba - Autumn Push (finished)",
     "song": "Noapte Alba (simulated)",
     "artist": "Demo Artist RO",
     "start": "2026-11-01",
@@ -21,7 +21,7 @@
       "metric": "campaign_views",
       "goal": 250000.0,
       "current": {
-        "value": 300537,
+        "value": 293109,
         "source": "simulated"
       },
       "status": "completed"
@@ -30,7 +30,7 @@
       "metric": "sound_creates",
       "goal": 1500.0,
       "current": {
-        "value": 1481,
+        "value": 1415,
         "source": "simulated"
       },
       "status": "in_progress"
@@ -39,7 +39,7 @@
       "metric": "extra_streams",
       "goal": 40000.0,
       "current": {
-        "value": 39690,
+        "value": 38871,
         "source": "simulated"
       },
       "status": "in_progress"
@@ -58,25 +58,25 @@
     }
   ],
   "lift": {
-    "extraStreamsPerDay": 1890,
-    "low": 1139,
-    "high": 2706,
+    "extraStreamsPerDay": 1851,
+    "low": 1101,
+    "high": 2752,
     "noClearEffect": false,
     "source": "simulated"
   },
   "verdict": {
     "kind": "final",
     "computedAt": "2026-11-22T00:00:00",
-    "socialSize": "The campaign videos have 300,537 views in total: a big social reach.",
+    "socialSize": "The campaign videos have 293,109 views in total: a big social reach.",
     "conversion": {
-      "extraStreamsPerDay": 1890,
-      "low": 1139,
-      "high": 2706,
+      "extraStreamsPerDay": 1851,
+      "low": 1101,
+      "high": 2752,
       "noClearEffect": false,
       "source": "simulated"
     },
     "situation": "scale",
-    "recommendation": "The videos reached many people and streams rose beyond doubt: put more budget into scaling this."
+    "recommendation": "Reach was high and streams rose relative to controls. Test a larger budget."
   },
   "influencers": {
     "joined": 2,
@@ -88,200 +88,72 @@
   ],
   "countryGeoLift": [
     {
-      "country": "Bucharest",
+      "country": "Romania",
       "countryCode": "RO",
-      "tiktokViewsShare": 0.244,
-      "totalTiktokViews": 73325,
-      "totalKeywordSearches": 2933,
-      "topKeywords": [
-        "Noapte Alba (simulated)"
-      ],
-      "spotifyExtraPerDay": 546,
-      "youtubeExtraPerDay": 0,
-      "extraStreamsPerDay": 546,
-      "low": 406,
-      "high": 670,
-      "liftPercent": 18.9,
+      "tiktokViewsShare": 0.7325,
+      "totalTiktokViews": 214703,
+      "totalKeywordSearches": null,
+      "topKeywords": [],
+      "spotifyExtraPerDay": 1915,
+      "youtubeExtraPerDay": null,
+      "extraStreamsPerDay": 1915,
+      "low": 1557,
+      "high": 2244,
+      "liftPercent": 24.2,
       "isConverting": true,
       "anomalyDays": 2,
       "method": "gbr_double_ml_city_panel",
       "source": "simulated"
     },
     {
-      "country": "Cluj-Napoca",
-      "countryCode": "RO",
-      "tiktokViewsShare": 0.1549,
-      "totalTiktokViews": 46559,
-      "totalKeywordSearches": 1862,
-      "topKeywords": [
-        "Noapte Alba (simulated)"
-      ],
-      "spotifyExtraPerDay": 427,
-      "youtubeExtraPerDay": 0,
-      "extraStreamsPerDay": 427,
-      "low": 354,
-      "high": 495,
-      "liftPercent": 32.8,
+      "country": "United Kingdom",
+      "countryCode": "GB",
+      "tiktokViewsShare": 0.1195,
+      "totalTiktokViews": 35029,
+      "totalKeywordSearches": null,
+      "topKeywords": [],
+      "spotifyExtraPerDay": 248,
+      "youtubeExtraPerDay": null,
+      "extraStreamsPerDay": 248,
+      "low": 216,
+      "high": 275,
+      "liftPercent": 28.0,
       "isConverting": true,
       "anomalyDays": 2,
       "method": "gbr_double_ml_city_panel",
       "source": "simulated"
     },
     {
-      "country": "Iasi",
-      "countryCode": "RO",
-      "tiktokViewsShare": 0.0995,
-      "totalTiktokViews": 29901,
-      "totalKeywordSearches": 1196,
-      "topKeywords": [
-        "Noapte Alba (simulated)"
-      ],
-      "spotifyExtraPerDay": 224,
-      "youtubeExtraPerDay": 0,
-      "extraStreamsPerDay": 224,
-      "low": 189,
-      "high": 255,
-      "liftPercent": 25.1,
-      "isConverting": true,
-      "anomalyDays": 3,
-      "method": "gbr_double_ml_city_panel",
-      "source": "simulated"
-    },
-    {
-      "country": "London",
-      "countryCode": "UK",
-      "tiktokViewsShare": 0.0836,
-      "totalTiktokViews": 25130,
-      "totalKeywordSearches": 1005,
-      "topKeywords": [
-        "Noapte Alba (simulated)"
-      ],
-      "spotifyExtraPerDay": 222,
-      "youtubeExtraPerDay": 0,
-      "extraStreamsPerDay": 222,
-      "low": 185,
-      "high": 256,
-      "liftPercent": 24.6,
-      "isConverting": true,
-      "anomalyDays": 2,
-      "method": "gbr_double_ml_city_panel",
-      "source": "simulated"
-    },
-    {
-      "country": "Timisoara",
-      "countryCode": "RO",
-      "tiktokViewsShare": 0.0939,
-      "totalTiktokViews": 28212,
-      "totalKeywordSearches": 1128,
-      "topKeywords": [
-        "Noapte Alba (simulated)"
-      ],
-      "spotifyExtraPerDay": 173,
-      "youtubeExtraPerDay": 0,
-      "extraStreamsPerDay": 173,
-      "low": 144,
-      "high": 202,
-      "liftPercent": 19.2,
-      "isConverting": true,
-      "anomalyDays": 3,
-      "method": "gbr_double_ml_city_panel",
-      "source": "simulated"
-    },
-    {
-      "country": "Brasov",
-      "countryCode": "RO",
-      "tiktokViewsShare": 0.0627,
-      "totalTiktokViews": 18836,
-      "totalKeywordSearches": 753,
-      "topKeywords": [
-        "Noapte Alba (simulated)"
-      ],
-      "spotifyExtraPerDay": 126,
-      "youtubeExtraPerDay": 0,
-      "extraStreamsPerDay": 126,
-      "low": 97,
-      "high": 153,
-      "liftPercent": 18.4,
-      "isConverting": true,
-      "anomalyDays": 2,
-      "method": "gbr_double_ml_city_panel",
-      "source": "simulated"
-    },
-    {
-      "country": "Milan",
+      "country": "Italy",
       "countryCode": "IT",
-      "tiktokViewsShare": 0.0469,
-      "totalTiktokViews": 14092,
-      "totalKeywordSearches": 564,
-      "topKeywords": [
-        "Noapte Alba (simulated)"
-      ],
-      "spotifyExtraPerDay": 103,
-      "youtubeExtraPerDay": 0,
-      "extraStreamsPerDay": 103,
-      "low": 86,
-      "high": 118,
-      "liftPercent": 17.3,
-      "isConverting": true,
-      "anomalyDays": 1,
-      "method": "gbr_double_ml_city_panel",
-      "source": "simulated"
-    },
-    {
-      "country": "Craiova",
-      "countryCode": "RO",
-      "tiktokViewsShare": 0.0612,
-      "totalTiktokViews": 18398,
-      "totalKeywordSearches": 736,
-      "topKeywords": [
-        "Noapte Alba (simulated)"
-      ],
-      "spotifyExtraPerDay": 75,
-      "youtubeExtraPerDay": 0,
-      "extraStreamsPerDay": 75,
-      "low": 57,
-      "high": 96,
-      "liftPercent": 12.4,
+      "tiktokViewsShare": 0.0864,
+      "totalTiktokViews": 25331,
+      "totalKeywordSearches": null,
+      "topKeywords": [],
+      "spotifyExtraPerDay": 135,
+      "youtubeExtraPerDay": null,
+      "extraStreamsPerDay": 135,
+      "low": 104,
+      "high": 158,
+      "liftPercent": 22.6,
       "isConverting": true,
       "anomalyDays": 3,
       "method": "gbr_double_ml_city_panel",
       "source": "simulated"
     },
     {
-      "country": "Constanta",
-      "countryCode": "RO",
-      "tiktokViewsShare": 0.1103,
-      "totalTiktokViews": 33156,
-      "totalKeywordSearches": 1326,
-      "topKeywords": [
-        "Noapte Alba (simulated)"
-      ],
-      "spotifyExtraPerDay": 5,
-      "youtubeExtraPerDay": 0,
-      "extraStreamsPerDay": 5,
-      "low": -8,
-      "high": 17,
-      "liftPercent": 0.6,
-      "isConverting": false,
-      "anomalyDays": 2,
-      "method": "gbr_double_ml_city_panel",
-      "source": "simulated"
-    },
-    {
-      "country": "Madrid",
+      "country": "Spain",
       "countryCode": "ES",
-      "tiktokViewsShare": 0.043,
-      "totalTiktokViews": 12920,
-      "totalKeywordSearches": 517,
-      "topKeywords": [
-        "Noapte Alba (simulated)"
-      ],
-      "spotifyExtraPerDay": -5,
-      "youtubeExtraPerDay": 0,
-      "extraStreamsPerDay": -5,
-      "low": -17,
-      "high": 7,
-      "liftPercent": -1.1,
+      "tiktokViewsShare": 0.0616,
+      "totalTiktokViews": 18047,
+      "totalKeywordSearches": null,
+      "topKeywords": [],
+      "spotifyExtraPerDay": 2,
+      "youtubeExtraPerDay": null,
+      "extraStreamsPerDay": 2,
+      "low": -10,
+      "high": 11,
+      "liftPercent": 0.3,
       "isConverting": false,
       "anomalyDays": 2,
       "method": "gbr_double_ml_city_panel",

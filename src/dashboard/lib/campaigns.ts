@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Campaign, Song } from "@/generated/prisma/client";
 import type {
+  AnalysisStatus,
   CampaignDetail,
   CampaignListItem,
   CatalogSongItem,
@@ -59,14 +60,22 @@ function normalizeEmails(emails: string[]): string[] {
 
 function parseStartDate(start: string): Date {
   const date = new Date(`${start}T00:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(date.getTime())) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(date.getTime()) || toIsoDate(date) !== start) {
     throw new InvalidRequestError("start must be a date like 2026-12-12");
   }
   return date;
 }
 
 function validateCreateRequest(request: CreateCampaignRequest): void {
-  if (!request.title?.trim()) throw new InvalidRequestError("title is required");
+  if (!request || typeof request.title !== "string" || typeof request.songTitle !== "string" ||
+      typeof request.artist !== "string" || typeof request.start !== "string" ||
+      (request.songId !== undefined && (typeof request.songId !== "string" || !request.songId.trim())) ||
+      !Array.isArray(request.targets) || !request.targets.every(t => t && Number.isFinite(t.goal)) ||
+      (request.influencerEmails !== undefined && (!Array.isArray(request.influencerEmails) ||
+        !request.influencerEmails.every(email => typeof email === "string")))) {
+    throw new InvalidRequestError("Invalid campaign fields");
+  }
+  if (!request.title.trim()) throw new InvalidRequestError("title is required");
   if (!request.songTitle?.trim() || !request.artist?.trim()) throw new InvalidRequestError("song and artist are required");
   if (!Number.isInteger(request.durationDays) || request.durationDays < 1 || request.durationDays > MAX_DURATION_DAYS) {
     throw new InvalidRequestError(`durationDays must be a whole number between 1 and ${MAX_DURATION_DAYS}`);
@@ -101,20 +110,20 @@ export async function createCampaign(
   const artist = request.artist.trim();
 
   const { campaign, invites } = await db.$transaction(async (tx) => {
-    const song =
-      (await tx.song.findFirst({
-        where: {
-          title: { equals: songTitle, mode: "insensitive" },
-          artist: { equals: artist, mode: "insensitive" },
-        },
-      })) ??
-      (await tx.song.findFirst({
-        where: {
-          title: { contains: songTitle, mode: "insensitive" },
-          artist: { contains: artist, mode: "insensitive" },
-        },
-      })) ??
-      (await tx.song.create({ data: { title: songTitle, artist } }));
+    const matches = await tx.song.findMany({
+      where: {
+        id: request.songId, spotifyId: { not: null },
+        title: { equals: songTitle, mode: "insensitive" },
+        artist: { equals: artist, mode: "insensitive" },
+        countryDaily: { some: { source: "kworb", spotifyStreams: { gt: 0 } } },
+      },
+      take: 2,
+    });
+    if (matches.length > 1 || (request.songId && !matches.length)) {
+      throw new InvalidRequestError("Select the exact artist and recording from the catalog");
+    }
+    // A genuinely new release can still be tracked. Never attach a partial match's history.
+    const song = matches[0] ?? await tx.song.create({ data: { title: songTitle, artist } });
     const campaign = await tx.campaign.create({
       data: {
         ownerId,
@@ -148,10 +157,15 @@ export async function createCampaign(
       labelName: owner.labelName,
     })),
   );
-  // Evaluate the cloud ML counterfactual, KNN control songs, DiD lift, and verdicts right away.
-  await runCloudCampaignAnalysis(campaign.id).catch(() => undefined);
-
+  // The campaign is already committed. A retry of analysis must not duplicate invites.
+  let analysisStatus: AnalysisStatus = "failed";
+  try {
+    analysisStatus = (await runCloudCampaignAnalysis(campaign.id)).status;
+  } catch (error) {
+    console.error("Campaign analysis failed", campaign.id, error instanceof Error ? error.name : "unknown");
+  }
   return {
+    analysisStatus,
     campaignId: campaign.id,
     hashtag: campaign.hashtag,
     inviteLinks: links.map((link) => ({ ...link, emailSent: emailed.has(link.email) })),
@@ -161,17 +175,18 @@ export async function createCampaign(
 export async function searchCatalogSongs(query?: string, limit = 30): Promise<CatalogSongItem[]> {
   const q = query?.trim();
   const songs = await db.song.findMany({
-    where: q
-      ? {
-          OR: [
-            { title: { contains: q, mode: "insensitive" } },
-            { artist: { contains: q, mode: "insensitive" } },
-          ],
-        }
-      : undefined,
+    where: {
+      spotifyId: { not: null },
+      countryDaily: { some: { source: "kworb", spotifyStreams: { gt: 0 } } },
+      OR: q ? [
+        { title: { contains: q, mode: "insensitive" } },
+        { artist: { contains: q, mode: "insensitive" } },
+      ] : undefined,
+    },
     include: {
-      keywords: { orderBy: { rank: "asc" }, take: 6 },
-      countryDaily: { select: { countryCode: true }, distinct: ["countryCode"] },
+      keywords: { where: { source: "youtube_autocomplete", countryCode: "RO" }, orderBy: { rank: "asc" }, take: 6 },
+      countryDaily: { where: { source: "kworb", spotifyStreams: { gt: 0 } },
+        select: { countryCode: true, date: true }, orderBy: { date: "asc" } },
     },
     orderBy: [{ artist: "asc" }, { title: "asc" }],
     take: Math.min(100, Math.max(1, limit)),
@@ -181,7 +196,12 @@ export async function searchCatalogSongs(query?: string, limit = 30): Promise<Ca
     title: s.title,
     artist: s.artist,
     spotifyId: s.spotifyId,
-    countries: s.countryDaily.map((c) => c.countryCode).sort(),
+    countries: [...new Set(s.countryDaily.map(c => c.countryCode))].sort(),
+    coverage: [...new Set(s.countryDaily.map(c => c.countryCode))].sort().map(countryCode => {
+      const days = s.countryDaily.filter(c => c.countryCode === countryCode);
+      return { countryCode, firstDay: toIsoDate(days[0].date), lastDay: toIsoDate(days.at(-1)!.date), observedDays: days.length };
+    }),
+    keywordSource: s.keywords.length ? "youtube_autocomplete" : null,
     keywords: s.keywords.map((k) => k.keyword),
   }));
 }

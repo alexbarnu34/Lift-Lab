@@ -1,4 +1,4 @@
-"""Train scikit-learn GradientBoostingRegressor on the 1-year real multi-country chart history
+"""Train scikit-learn GradientBoostingRegressor for next-day Spotify anomalies
 and export the trained ensemble BOTH locally (.joblib) and as a lightweight JSON tree bundle
 for zero-Python cloud execution inside Next.js on Vercel.
 """
@@ -15,10 +15,10 @@ import joblib
 import numpy as np
 from sklearn.ensemble import GradientBoostingRegressor
 
-from lift_lab.jobs.fetch_real_history import CACHE_ROOT, TARGET_COUNTRIES
+from lift_lab.jobs.fetch_real_history import BUNDLE, TARGET_COUNTRIES
 
 COUNTRY_LIST = list(TARGET_COUNTRIES.keys())
-MODEL_METHOD = "gbr_1y_multicountry_cloud"
+MODEL_METHOD = "spotify_gbr_next_day_v2"
 LOCAL_JOBLIB_PATH = Path(__file__).resolve().parents[2] / "models" / "chart_trend_gbr.joblib"
 CLOUD_JSON_PATH = (
     Path(__file__).resolve().parents[3] / "dashboard" / "lib" / "ml" / "trained_chart_gbr.json"
@@ -48,31 +48,35 @@ def build_feature_vector(
 
 
 def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
-    path = bundle_path or (CACHE_ROOT / "real_multicountry_1y.json")
+    path = bundle_path or BUNDLE
     payload = json.loads(path.read_text(encoding="utf-8"))
 
     # Group daily rows by (spotify_id, country_code) ordered by date.
     by_track_cc: dict[tuple[str, str], list[tuple[date, int, int | None]]] = defaultdict(list)
     for sid, cc, iso_day, sp_streams, sp_rank, yt_views, yt_rank in payload["daily_rows"]:
-        total = (sp_streams or 0) + (yt_views or 0)
+        total = sp_streams or 0
         if total <= 0:
             continue
-        by_track_cc[(sid, cc)].append((date.fromisoformat(iso_day), total, sp_rank or yt_rank))
+        by_track_cc[(sid, cc)].append((date.fromisoformat(iso_day), total, sp_rank))
 
     X_rows: list[list[float]] = []
     y_rows: list[float] = []
-    for (_, cc), series in by_track_cc.items():
+    days: list[date] = []
+    for (_, cc), series in sorted(by_track_cc.items()):
         ordered = sorted(series, key=lambda item: item[0])
-        if len(ordered) < 3:
+        if len(ordered) < 2:
             continue
         logs = [math.log(item[1]) for item in ordered]
+        by_day = {item[0].toordinal(): value for item, value in zip(ordered, logs)}
         for idx in range(1, len(ordered)):
             gap_days = (ordered[idx][0] - ordered[idx - 1][0]).days
-            if gap_days <= 0 or gap_days > 4:
+            if gap_days != 1:
                 continue
             prev_log = logs[idx - 1]
-            mom3 = (prev_log - logs[idx - 4]) if idx >= 4 else 0.0
-            mom7 = (prev_log - logs[idx - 8]) if idx >= 8 else 0.0
+            previous = ordered[idx - 1][0].toordinal()
+            mom3 = prev_log - by_day.get(previous - 3, prev_log)
+            mom7 = prev_log - by_day.get(previous - 7, prev_log)
+            days.append(ordered[idx][0])
             feats = build_feature_vector(prev_log, mom3, mom7, ordered[idx - 1][2], ordered[idx][0], cc)
             delta_per_day = (logs[idx] - prev_log) / gap_days
             X_rows.append(feats)
@@ -80,7 +84,12 @@ def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
 
     X = np.array(X_rows, dtype=float)
     y = np.array(y_rows, dtype=float)
-    print(f"Training GradientBoostingRegressor on {len(X):,} real 1-year multi-country transitions...")
+    if len(set(days)) < 10:
+        raise ValueError("Need at least ten distinct transition days for temporal validation")
+    # Keep the most recent week unseen. Use only one-day transitions and no YouTube totals.
+    cutoff = sorted(set(days))[-8]
+    train = np.array([day <= cutoff for day in days])
+    print(f"Spotify transitions: {train.sum()} train, {(~train).sum()} held out")
 
     gbr = GradientBoostingRegressor(
         n_estimators=75,
@@ -90,10 +99,20 @@ def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
         subsample=0.85,
         random_state=42,
     )
-    gbr.fit(X, y)
+    gbr.fit(X[train], y[train])
 
     preds = gbr.predict(X)
-    residuals = y - preds
+    residuals = (y - preds)[train]
+    holdout = y[~train]
+    error = holdout - preds[~train]
+    metrics = {
+        "from": min(day for day in days if day > cutoff).isoformat(),
+        "through": max(days).isoformat(),
+        "rows": int(len(error)),
+        "maeLogDelta": round(float(np.mean(abs(error))), 6),
+        "flatBaselineMae": round(float(np.mean(abs(holdout))), 6),
+    }
+    print(metrics)
     # Robust MAD-based residual scale so massive viral spikes don't inflate normal noise threshold.
     mad = float(np.median(np.abs(residuals - np.median(residuals))))
     residual_std = round(max(0.05, 1.4826 * mad), 5)
@@ -117,7 +136,9 @@ def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
 
     exported = {
         "method": MODEL_METHOD,
-        "trainedTransitions": int(len(X)),
+        "trainedTransitions": int(train.sum()),
+        "trainedThrough": cutoff.isoformat(),
+        "holdout": metrics,
         "countries": COUNTRY_LIST,
         "countryNames": TARGET_COUNTRIES,
         "initPrediction": round(init_pred, 8),
@@ -129,9 +150,9 @@ def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
     CLOUD_JSON_PATH.parent.mkdir(parents=True, exist_ok=True)
     CLOUD_JSON_PATH.write_text(json.dumps(exported, separators=(",", ":")), encoding="utf-8")
 
-    # Verify JSON tree parity against scikit-learn Cython predict on first 200 samples.
+    # Verify tree parity on a sample spanning train and holdout.
     max_diff = max(
-        abs(_predict_from_json(exported, X[i].tolist()) - float(preds[i])) for i in range(min(200, len(X)))
+        abs(_predict_from_json(exported, X[i].tolist()) - float(preds[i])) for i in np.linspace(0, len(X) - 1, min(500, len(X)), dtype=int)
     )
     assert max_diff < 1e-5, f"JSON export mismatch: {max_diff}"
     print(

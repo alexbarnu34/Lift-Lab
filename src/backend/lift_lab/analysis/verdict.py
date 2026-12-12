@@ -12,7 +12,7 @@ BIG_SOCIAL_VIEWS = 100_000
 
 # US-06: highlight where gut feeling usually misreads the result on `boost` and `stop_change`.
 _REASONS: dict[Situation, str] = {
-    "scale": "The videos reached many people and streams rose beyond doubt: put more budget into scaling this.",
+    "scale": "Reach was high and streams rose relative to controls. Test a larger budget.",
     "boost": (
         "Streams clearly rose despite modest video reach - this is where gut feeling usually misreads the result, "
         "so boost creator spend to expand reach."
