@@ -2,7 +2,7 @@
  * Lift Lab design system (Job 1). One system for every screen.
  * Look (user, 2026-12-12, "in this genre"): an editorial, quiet studio feel. Dusty rose-taupe ground #d9c9bd,
  *   deep maroon-brown ink #5a1f0e for text, actions and marks, a muted taupe #a88a7a for soft fills;
- *   Roboto for everything (user's choice), small uppercase spaced labels,
+ *   Lexend for everything (user's choice), small uppercase spaced labels,
  *   near-square corners and thin rules. No gradients, no shadows beyond the chat drawer.
  * Spacing scale 4..128. Motion: hover 150ms in / 120ms out, press 90ms, transitions (interruptible) on
  * transform and opacity, nothing moves on scroll.
@@ -52,7 +52,7 @@
   --t-small: 14px;
   --t-label: 13px;
 
-  --display-tracking: -0.01em;
+  --display-tracking: -0.02em;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --ease-enter: cubic-bezier(.22, 1, .36, 1);
   --m-in: 150ms; --m-out: 120ms; --m-press: 90ms;
