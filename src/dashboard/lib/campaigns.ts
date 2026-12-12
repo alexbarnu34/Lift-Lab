@@ -5,9 +5,11 @@ import type {
   CampaignListItem,
   CreateCampaignRequest,
   CreateCampaignResponse,
+  SessionUser,
   TargetMetric,
 } from "@/lib/contracts";
 import { db } from "@/lib/db";
+import type { InviteMailer } from "@/lib/email";
 import { InvalidRequestError, NotFoundError } from "@/lib/errors";
 
 export const TARGET_METRICS: TargetMetric[] = ["influencers_joined", "campaign_views", "sound_creates", "extra_streams"];
@@ -84,10 +86,12 @@ function createInviteToken(): string {
 }
 
 export async function createCampaign(
-  ownerId: string,
+  owner: Pick<SessionUser, "id" | "labelName">,
   request: CreateCampaignRequest,
   appBaseUrl: string,
+  mailer: InviteMailer,
 ): Promise<CreateCampaignResponse> {
+  const ownerId = owner.id;
   validateCreateRequest(request);
   const start = parseStartDate(request.start);
   const emails = normalizeEmails(request.influencerEmails ?? []);
@@ -119,9 +123,21 @@ export async function createCampaign(
     return { campaign, invites };
   });
 
+  const links = invites.map(({ email, inviteToken }) => ({ email, url: `${appBaseUrl}/invite/${inviteToken}` }));
+  // After the commit on purpose: an email failure must not undo the campaign.
+  const emailed = await mailer.send(
+    links.map((link) => ({
+      to: link.email,
+      inviteUrl: link.url,
+      campaignTitle: campaign.title,
+      songTitle,
+      artist,
+      labelName: owner.labelName,
+    })),
+  );
   return {
     campaignId: campaign.id,
     hashtag: campaign.hashtag,
-    inviteLinks: invites.map(({ email, inviteToken }) => ({ email, url: `${appBaseUrl}/invite/${inviteToken}` })),
+    inviteLinks: links.map((link) => ({ ...link, emailSent: emailed.has(link.email) })),
   };
 }
