@@ -33,7 +33,7 @@ The MVP measures this for songs in Romania using public data only: the song's da
 
 | ID | Category | Requirement |
 | :--- | :--- | :--- |
-| NFR-01 | Demo safety | The main demo path runs offline from cached data and a seeded database. |
+| NFR-01 | Demo safety | The main demo path runs on the Vercel URL against the seeded Neon `main` branch; a recorded demo video is the fallback (MVP-15). |
 | NFR-02 | Performance | Any analysis screen loads in under 3 seconds on cached data. |
 | NFR-03 | Explainability | The lift method can be explained in one sentence and one chart: campaign song vs control songs, before and after. |
 | NFR-04 | Maintainability | The analysis depends on interfaces (stream source, sound usage source), so a public source can be swapped for a label export without touching the analysis code. |

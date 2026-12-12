@@ -26,6 +26,7 @@ Hackathon: Hackstage, 12–13 Dec 2026.
 
 ## Stack and commands
 - Front end and API routes: Next.js (TypeScript) in `src/dashboard`, hosted on Vercel  ·  Analysis: Python scripts (pandas, statsmodels) in `src/backend`  ·  Database: PostgreSQL on Neon via Prisma (MVP-15); one Neon branch per developer, `main` for the demo
+- Connection strings (see .env.example): DATABASE_URL = Neon pooled URL (app runtime on Vercel); DIRECT_URL = Neon direct URL (Prisma CLI migrations and the Python scripts). Both go in src/dashboard/.env and src/backend/.env; Vercel needs DATABASE_URL, DIRECT_URL, SESSION_SECRET, TIKTOK_*, LLM_API_KEY, APP_BASE_URL.
 - Node version: 22  ·  Python version: 3.11+
 - Install: `cd src/dashboard && npm install` and `cd src/backend && pip install -e ".[dev]"`
 - Run the app: `cd src/dashboard && npm run dev`
@@ -33,6 +34,7 @@ Hackathon: Hackstage, 12–13 Dec 2026.
 - Import and analyse: `cd src/backend && python -m lift_lab.jobs.run_analysis --campaign-id <id>`
 - Tests: `cd src/dashboard && npm test` and `cd src/backend && python -m pytest -q` (includes `tests/test_lift_recovery.py`)
 - Seed demo data: `cd src/backend && python -m lift_lab.jobs.seed_demo` (add `--dry-run` to try it without a database; deterministic, simulated, MVP-14)
+- Deploy: Vercel project with Root Directory = src/dashboard; `npm install` runs `prisma generate` (postinstall). Migrations are NOT run in the Vercel build: Job 2 runs `npm run db:deploy` against Neon main after merging a migration.
 
 ## Architecture
 ```
@@ -103,6 +105,7 @@ Work split and owners: https://claude.ai/artifact/4rnZDfCSa25AnaXwmsWFkR
 - Don't add features outside the MVP scope (generation, posting for creators, library page, live releases) without a ticket.
 - Don't let the chatbot compute numbers. It explains what the analysis stored, names sources, and says when data is simulated.
 - Don't hand-type mock rows. Generate them with the simulator through the ports.
+- Don't use SQLite-only features or a local database file: everything runs on Neon Postgres (MVP-15).
 
 ## Demo safety
 - The demo runs on the Vercel URL against the seeded Neon `main` branch. Neon scales to zero after 5 min idle: open the dashboard once before going on stage. Fallback: the recorded demo video.

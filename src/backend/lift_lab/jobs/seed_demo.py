@@ -1,6 +1,6 @@
 """Entry point: seed the demo database with SIMULATED data (MVP-14).
 
-    python -m lift_lab.jobs.seed_demo            # writes to DATABASE_URL (use an empty database)
+    python -m lift_lab.jobs.seed_demo            # writes to DIRECT_URL, else DATABASE_URL (use an empty database)
     python -m lift_lab.jobs.seed_demo --dry-run  # whole pipeline in memory, prints a summary, no database
 """
 from __future__ import annotations

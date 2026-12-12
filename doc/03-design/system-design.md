@@ -1,9 +1,11 @@
 # System Design — Lift Lab MVP
 
+> Updated 12 Dec 2026 for MVP-13 to MVP-15: the authoritative data model and layout are in /CLAUDE.md.
+
 - **Author:** Alex
 
 ## 1. Architecture Overview
-A Next.js (TypeScript) web app for the screens, plus Python scripts for data import and analysis. Both share one database whose schema is defined code-first in Prisma (`schema.prisma`) and versioned with `prisma migrate`. SQLite for the demo (a single seeded file, works offline), PostgreSQL later by changing the connection string.
+A Next.js (TypeScript) web app for the screens, plus Python scripts for data import and analysis. Both share one database whose schema is defined code-first in Prisma (`schema.prisma`) and versioned with `prisma migrate`. PostgreSQL on Neon for development (one branch per developer) and for the demo (main branch); the Next.js app is hosted on Vercel (MVP-15).
 
 ```
 public chart source ──┐
@@ -11,7 +13,7 @@ public chart source ──┐
 Chartex API ──────────┼──> importers ─> lift analysis ─┐     (screens + API routes)
   (sound usage, RO)   │    simulator (tests)           │            │
                       │                                ▼            ▼
-                      └──────────── cache/ ──────>  SQLite database (schema owned by Prisma)
+                      └──────────── cache/ ──────>  Neon PostgreSQL (schema owned by Prisma)
 ```
 
 **Why this split (course terms):**
@@ -21,20 +23,8 @@ Chartex API ──────────┼──> importers ─> lift analysi
 
 ## 2. Repository Layout
 ```
-app/              Next.js routes and screens
-  songs/          US-01, US-02 song + control picker
-  songs/[id]/     US-03 to US-06 waves, lift, timing, decision
-  live/           US-07 latest releases
-  preview/        US-08 creator tracking mock
-lib/              TypeScript domain: decision rules, formatting, Prisma client
-prisma/           schema.prisma + migrations/
-python/
-  ports/          StreamSource, SoundUsageSource (abstract classes)
-  adapters/       chart source, Chartex, simulated
-  analysis/       waves.py, lift.py, timing.py
-  jobs/           import_streams.py, import_sound_usage.py, run_analysis.py
-  tests/          test_lift_recovery.py
-data/cache/       cached API and chart responses (demo runs from here)
+src/dashboard/    Next.js app (screens, API routes, lib/, prisma/ schema + migrations), deployed to Vercel
+src/backend/      Python package lift_lab: ports, adapters, analysis, db writer, jobs (seed_demo, run_analysis), tests
 doc/              this folder
 ```
 
