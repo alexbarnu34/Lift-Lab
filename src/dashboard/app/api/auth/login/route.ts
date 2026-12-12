@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import type { LoginRequest, SessionUser } from "@/lib/contracts";
-import { startSession } from "@/lib/auth";
+import type { LoginRequest } from "@/lib/contracts";
+import { InvalidCredentialsError, logIn } from "@/lib/auth";
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as LoginRequest;
-  // TODO(Job2): read from db: find LabelUser by email and verify passwordHash.
+  const body = (await request.json()) as Partial<LoginRequest>;
   if (!body.email || !body.password) return NextResponse.json({ error: "Missing credentials" }, { status: 400 });
-  const user: SessionUser = { id: "demo-user", email: body.email, labelName: "Demo Label" };
-  await startSession(user.id);
-  return NextResponse.json(user);
+  try {
+    return NextResponse.json(await logIn(body.email, body.password));
+  } catch (error) {
+    if (error instanceof InvalidCredentialsError) return NextResponse.json({ error: error.message }, { status: 401 });
+    throw error;
+  }
 }
