@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // Interface glyphs. Kept few on purpose: only where a shape says more than a word (disclosure, close, send, reply).
-// The four target glyphs are our own filled, two-tone drawings (cobalt on sand), not a stock icon set.
+// The four target glyphs are our own filled drawings in solid cobalt, not a stock icon set.
 
 function Stroke({ children }: { children: ReactNode }) {
   return (
@@ -22,7 +22,7 @@ export const ReplyIcon = () => <Stroke><path d="M9 14 4 9l5-5" /><path d="M4 9h1
 export const CopyIcon = () => <Stroke><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></Stroke>;
 export const CheckIcon = () => <Stroke><path d="m5 12 5 5 9-10" /></Stroke>;
 
-/** Two people: the one in front in cobalt, the one behind in sand. */
+/** Two people, both in cobalt. */
 export const PeopleGlyph = () => (
   <Duotone>
     <circle className="glyph-base" cx="21" cy="10" r="4.5" />
@@ -32,11 +32,10 @@ export const PeopleGlyph = () => (
   </Duotone>
 );
 
-/** A play triangle on a phone-shaped card: views of the campaign clips. */
+/** A play triangle: views of the campaign clips. */
 export const ViewsGlyph = () => (
   <Duotone>
-    <rect className="glyph-base" x="7" y="3" width="18" height="26" rx="4" />
-    <path className="glyph-ink" d="M13 11.2v9.6a1 1 0 0 0 1.5.86l8-4.8a1 1 0 0 0 0-1.72l-8-4.8a1 1 0 0 0-1.5.86z" />
+    <path className="glyph-ink" d="M9 6.6v18.8a1.6 1.6 0 0 0 2.4 1.38l15.2-9.4a1.6 1.6 0 0 0 0-2.76L11.4 5.22A1.6 1.6 0 0 0 9 6.6z" />
   </Duotone>
 );
 
@@ -50,7 +49,7 @@ export const SoundGlyph = () => (
   </Duotone>
 );
 
-/** Rising bars, the last one cobalt: extra streams. */
+/** Rising bars: extra streams. */
 export const StreamsGlyph = () => (
   <Duotone>
     <rect className="glyph-base" x="4" y="18" width="6" height="10" rx="1.5" />

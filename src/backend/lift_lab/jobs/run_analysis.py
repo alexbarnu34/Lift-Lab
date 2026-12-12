@@ -11,14 +11,16 @@ from datetime import date, datetime
 import pandas as pd
 import psycopg
 
+from lift_lab.analysis.attribution import InfluencerLiftShareResult, attribute_city_lift
 from lift_lab.analysis.anomalies import WaveResult, detect_anomalies, group_into_waves
+from lift_lab.analysis.geolift import GeoLiftAnalysisResult, estimate_city_geolift
 from lift_lab.analysis.lift import LiftResult, estimate_lift, filter_strong_controls
 from lift_lab.analysis.series import InsufficientDataError, to_series
 from lift_lab.analysis.timing import TimingResult, check_timing
 from lift_lab.analysis.verdict import VerdictResult, build_verdict
 from lift_lab.db.reader import DatabaseReader
 from lift_lab.db.writer import DatabaseWriter, connect
-from lift_lab.ports import DailyStreamRow, VideoSnapshotRow
+from lift_lab.ports import DailyCityInputRow, DailyStreamRow, VideoCityViewRow, VideoSnapshotRow
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,8 @@ class AnalysisResult:
     timings: dict[date, TimingResult]  # wave day -> result; a wave with too little data has no entry
     total_views: int
     verdict: VerdictResult
+    geolift: GeoLiftAnalysisResult | None = None
+    attribution: list[InfluencerLiftShareResult] | None = None
 
 
 def analyse_campaign(
@@ -36,6 +40,9 @@ def analyse_campaign(
     snapshots: list[VideoSnapshotRow],
     campaign_start: date,
     weak_control_flags: list[bool] | None = None,
+    city_rows: list[DailyCityInputRow] | None = None,
+    video_city_rows: list[VideoCityViewRow] | None = None,
+    influencer_by_video: dict[str, str] | None = None,
 ) -> AnalysisResult:
     """Pure function (no database): used by seed_demo --dry-run and by run_analysis."""
     song = to_series(campaign_streams)
@@ -49,7 +56,32 @@ def analyse_campaign(
     waves = group_into_waves(detect_anomalies(snapshots))
     views = sum_latest_views(snapshots)
     timings = _check_waves(song, waves, active_controls)
-    return AnalysisResult(lift, waves, timings, views, build_verdict(views, lift))
+    geolift = (
+        estimate_city_geolift(city_rows, campaign_start, control_streams=active_controls)
+        if city_rows
+        else None
+    )
+    attribution = _attribute(geolift, video_city_rows, influencer_by_video, campaign_start)
+    return AnalysisResult(
+        lift, waves, timings, views, build_verdict(views, lift), geolift=geolift, attribution=attribution
+    )
+
+
+def _attribute(
+    geolift: GeoLiftAnalysisResult | None,
+    video_city_rows: list[VideoCityViewRow] | None,
+    influencer_by_video: dict[str, str] | None,
+    campaign_start: date,
+) -> list[InfluencerLiftShareResult] | None:
+    if geolift is None or not video_city_rows or not influencer_by_video:
+        return None
+    try:
+        # Rows from before the start stay in: the lag needs the views of the 2 days before each day.
+        return attribute_city_lift(
+            geolift.cities, geolift.daily_rows, video_city_rows, influencer_by_video, campaign_start
+        )
+    except InsufficientDataError:
+        return None  # too little to tell influencers apart: show nothing rather than a guess
 
 
 def sum_latest_views(snapshots: list[VideoSnapshotRow]) -> int:
@@ -101,6 +133,7 @@ def save_lift_and_verdict(
         lift.high,
         lift.method,
         computed_at=computed_at,
+        positive_share=lift.positive_share,
     )
     writer.insert_verdict(
         campaign_id,
@@ -113,6 +146,30 @@ def save_lift_and_verdict(
     )
 
 
+def save_geolift(
+    writer: DatabaseWriter,
+    campaign_id: str,
+    geolift: GeoLiftAnalysisResult | None,
+    computed_at: datetime | None = None,
+) -> None:
+    if geolift is None:
+        return
+    writer.clear_city_geolift(campaign_id)
+    writer.insert_city_daily_metrics(campaign_id, geolift.daily_rows)
+    writer.insert_city_lift_estimates(campaign_id, geolift.cities, computed_at=computed_at)
+
+
+def save_attribution(
+    writer: DatabaseWriter,
+    campaign_id: str,
+    attribution: list[InfluencerLiftShareResult] | None,
+    computed_at: datetime | None = None,
+) -> None:
+    writer.clear_influencer_lift_shares(campaign_id)
+    if attribution:
+        writer.insert_influencer_lift_shares(campaign_id, attribution, computed_at=computed_at)
+
+
 def save_analysis(
     writer: DatabaseWriter,
     campaign_id: str,
@@ -121,9 +178,11 @@ def save_analysis(
     kind: str,
     computed_at: datetime | None = None,
 ) -> None:
-    """Write waves, anomalies, timing checks, lift estimate and verdict. video_ids: tiktok id -> video row id."""
+    """Write waves, anomalies, timing checks, lift estimate, verdict, and city geo-lift ML."""
     save_waves(writer, campaign_id, video_ids, result)
     save_lift_and_verdict(writer, campaign_id, result, kind, computed_at=computed_at)
+    save_geolift(writer, campaign_id, result.geolift, computed_at=computed_at)
+    save_attribution(writer, campaign_id, result.attribution, computed_at=computed_at)
 
 
 def run_campaign_analysis_in_db(
@@ -141,6 +200,9 @@ def run_campaign_analysis_in_db(
         inputs.snapshots,
         inputs.start,
         weak_control_flags=inputs.weak_control_flags,
+        city_rows=inputs.city_rows,
+        video_city_rows=inputs.video_city_rows,
+        influencer_by_video=inputs.influencer_by_video,
     )
     writer.clear_campaign_analysis(campaign_id, kind=kind)
     save_analysis(writer, campaign_id, inputs.video_ids, result, kind)

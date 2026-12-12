@@ -1,9 +1,13 @@
 "use client";
 
 import { use, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contracts";
 import { getDashboard, getVerdict } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
+import { CampaignTabs } from "@/components/CampaignTabs";
+import { stripSimulatedMarks } from "@/components/format";
+import { useGeoLift } from "@/components/useGeoLift";
 import { InfluencerList } from "@/components/InfluencerList";
 import { TargetCard } from "@/components/TargetCard";
 import { TimeBar } from "@/components/TimeBar";
@@ -50,12 +54,37 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
   const [quoted, setQuoted] = useState<string | undefined>();
   const verdictRef = useRef<HTMLDivElement>(null);
   const scrollToVerdict = useRef(false);
+  const geoLift = useGeoLift(id);
+  const router = useRouter();
+  const chatParam = useSearchParams().get("chat");
+  // The chat the panel shows; a new key remounts the panel only when a chat is picked, not when one is saved.
+  const [chatThread, setChatThread] = useState<{ id?: string; key: number }>({ key: 0 });
+  const handledChatParam = useRef<string | null>(null);
+
+  // Picking a chat in the sidebar (?chat=<id> or ?chat=new) opens it in the panel.
+  useEffect(() => {
+    if (!chatParam || chatParam === handledChatParam.current) return;
+    handledChatParam.current = chatParam;
+    setChatThread((previous) => ({ id: chatParam === "new" ? undefined : chatParam, key: previous.key + 1 }));
+    setChatStarted(true);
+    setChatOpen(true);
+  }, [chatParam]);
+
+  function rememberChat(threadId: string) {
+    if (handledChatParam.current === threadId) return;
+    handledChatParam.current = threadId;
+    router.replace(`/campaigns/${id}?chat=${threadId}`, { scroll: false });
+  }
+
+  function startNewChat() {
+    router.replace(`/campaigns/${id}?chat=new`, { scroll: false });
+  }
 
   useEffect(() => {
     setDashboard(null);
     setLoadError(false);
     setVerdict({ kind: "none" });
-    getDashboard(id).then(setDashboard).catch(() => setLoadError(true));
+    getDashboard(id).then((found) => setDashboard(stripSimulatedMarks(found))).catch(() => setLoadError(true));
   }, [id]);
 
   function loadVerdict(kind: VerdictKind) {
@@ -63,7 +92,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     scrollToVerdict.current = kind === "intermediate";
     setVerdict({ kind: "loading" });
     getVerdict(id, kind)
-      .then((found) => setVerdict({ kind: "shown", verdict: found }))
+      .then((found) => setVerdict({ kind: "shown", verdict: stripSimulatedMarks(found) }))
       .catch((error) =>
         setVerdict({
           kind: "error",
@@ -84,6 +113,10 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     verdictRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [verdict]);
+
+  function openCities() {
+    router.push(`/campaigns/${id}/cities`);
+  }
 
   function openChat() {
     setChatStarted(true);
@@ -133,12 +166,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
                 </button>
               </div>
             </header>
-
-            {campaign.isSeeded && (
-              <p className="banner banner--simulated">
-                This campaign runs on simulated demo data. Every number shows where it comes from.
-              </p>
-            )}
+            <CampaignTabs campaignId={id} current="overview" />
 
             <section className="section" aria-labelledby="influencers-heading">
               <div className="section__head">
@@ -183,7 +211,13 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
             <div ref={verdictRef} style={{ scrollMarginTop: 24 }}>
               {verdict.kind === "loading" && <div className="skeleton" style={{ height: 320 }} aria-busy="true" />}
               {verdict.kind === "error" && <p className="banner" role="alert">{verdict.message}</p>}
-              {verdict.kind === "shown" && <VerdictBoxes verdict={verdict.verdict} onReply={reply} />}
+              {verdict.kind === "shown" && (
+                <VerdictBoxes
+                  verdict={verdict.verdict} onReply={reply}
+                  geo={geoLift.state.kind === "ready" ? geoLift.state.geo : null}
+                  onSeeCities={openCities}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -192,7 +226,8 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
       {chatStarted && (
         <div id="campaign-chat" className="chat-slot" hidden={!chatOpen}>
           <ChatPanel
-            key={id} campaignId={id} campaignTitle={campaign?.title ?? "This campaign"}
+            key={`${id}:${chatThread.key}`} campaignId={id} campaignTitle={campaign?.title ?? "This campaign"}
+            threadId={chatThread.id} onThreadSaved={rememberChat} onNewChat={startNewChat}
             quotedVerdictBox={quoted} onClearQuote={() => setQuoted(undefined)} onClose={() => setChatOpen(false)}
           />
         </div>

@@ -93,6 +93,8 @@ export interface LiftRange {
   low: number;
   high: number;
   noClearEffect: boolean; // true when the range includes 0
+  /** 0..1 of the analysis's bootstrap resamples that show more streams than without the campaign. */
+  confidence?: number | null;
   source: DataSource;
 }
 export interface VerdictView {
@@ -143,6 +145,94 @@ export interface CampaignSummaryForAI {
   verdict: VerdictView | null;
   influencers: { joined: number; invited: number; videos: number };
   sources: DataSource[];
+  cityGeoLift?: CityLiftSummary[];
+}
+
+// ---------- city geo-lift ML (GET /api/campaigns/[id]/geolift, MVP-16) ----------
+export interface CityDailyPoint {
+  date: string; // ISO date (YYYY-MM-DD)
+  tiktokViewsShare: number; // 0..1 share of that day's TikTok views in this city
+  tiktokViews: number; // daily TikTok views in this city
+  spotifyStreams: number; // actual daily Spotify streams in this city
+  counterfactualStreams: number; // ML-predicted daily streams without campaign exposure
+  predictedExtraStreams: number; // ML-estimated daily lift in this city
+  isAnomaly: boolean; // local daily TikTok view spike flag
+  source: DataSource;
+}
+
+export interface CityLiftSummary {
+  city: string;
+  country: string;
+  tiktokViewsShare: number; // 0..1 share of campaign TikTok views
+  totalTiktokViews: number;
+  extraStreamsPerDay: number;
+  low: number;
+  high: number;
+  liftPercent: number;
+  isConverting: boolean;
+  anomalyDays: number;
+  method: string;
+  source: DataSource;
+}
+
+export interface CampaignGeoLiftView {
+  campaignId: string;
+  campaignStart: string; // ISO date (YYYY-MM-DD)
+  method: string;
+  totalPanelObservations: number;
+  cities: CityLiftSummary[];
+  dailyByCity: Record<string, CityDailyPoint[]>;
+  productionSourcesNote: string;
+  /** Which influencer's city reach lines up with where the city lift happened (MVP-17). */
+  attribution: CampaignAttributionView | null;
+}
+
+/** One city in one influencer's reach: how much of their views it holds and how much of the city's views were theirs. */
+export interface InfluencerCityReach {
+  city: string;
+  country: string;
+  viewsShare: number;     // 0..1 of this influencer's campaign views
+  shareOfCity: number;    // 0..1 of the city's campaign views that were this influencer's
+  isConverting: boolean;
+}
+
+/** A share of the campaign's city lift with a range: never a stream count per clip or per person. */
+export interface InfluencerAttribution {
+  influencerId: string;
+  name: string;
+  liftShare: number;            // 0..1
+  low: number;
+  high: number;
+  leadProbability: number;      // 0..1 of resamples where this influencer explains the most
+  role: AttributionRole;
+  /** 0..1 of resamples that give them the same role; the level is the rule applied to it. */
+  confidence: number;
+  confidenceLevel: ConfidenceLevel;
+  conversion: InfluencerConversion;
+  viewsShareOfCampaign: number; // 0..1 of all the campaign's city views
+  convertingViewsShare: number; // 0..1 of their views seen in cities that converted
+  totalViews: number;
+  topCities: InfluencerCityReach[];
+  /** Converting cities where most views were theirs: the cities that tell influencers apart. */
+  roseWhereMostlyThem: string[];
+  /** Cities that did not convert although most views there were theirs. */
+  flatWhereMostlyThem: string[];
+  source: DataSource;
+}
+
+export type AttributionRole = "led" | "helped" | "little";
+export type ConfidenceLevel = "high" | "medium" | "low";
+/** How much of the city lift their views turned into: five levels from the share, one lower when views were mostly wasted. */
+export type InfluencerConversion = "very_high" | "high" | "medium" | "low" | "very_low";
+
+export interface CampaignAttributionView {
+  method: string;
+  /** 0..1 R^2: how much of the differences in city lift the influencers' reach explains. */
+  cityLiftExplained: number;
+  /** Set when one influencer leads in at least ATTRIBUTION_LEAD_THRESHOLD of the resamples. */
+  leaderId: string | null;
+  leadThreshold: number;
+  influencers: InfluencerAttribution[];
 }
 
 export const TIKTOK_FIELDS_WE_READ = [

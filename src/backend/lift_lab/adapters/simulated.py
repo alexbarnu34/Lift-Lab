@@ -1,4 +1,4 @@
-"""Simulated sources for the demo and the tests (MVP-14). Every row has source="simulated".
+"""Simulated sources for the demo and the tests (MVP-14, MVP-16). Every row has source="simulated".
 
 Deterministic: the noise of a given song and day depends only on (seed, song, day), so the same
 question always gets the same answer, whatever range was asked for before.
@@ -7,16 +7,22 @@ from __future__ import annotations
 
 import math
 import zlib
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from typing import Sequence
 
 import numpy as np
 
 from lift_lab.ports import (
+    CityPanelSource,
+    DailyCityInputRow,
     DailySoundUsageRow,
     DailyStreamRow,
     SoundUsageSource,
     StreamSource,
+    VideoCityViewRow,
+    VideoCityViewsSource,
     VideoSnapshotRow,
     VideoStatsSource,
 )
@@ -188,3 +194,201 @@ class SimulatedVideoStatsSource(VideoStatsSource):
             round(views * 0.01),
             "simulated",
         )
+
+
+@dataclass(frozen=True)
+class CitySpec:
+    """City profile for simulating daily Spotify for Artists city streams & TikTok audience location shares."""
+
+    city: str
+    country: str
+    stream_share: float         # share of song's baseline streams
+    base_tiktok_share: float    # typical daily share of TikTok audience views
+    conversion_strength: float  # max relative daily stream lift from saturated local TikTok exposure (0 = non-converting)
+
+
+DEFAULT_DEMO_CITIES: tuple[CitySpec, ...] = (
+    CitySpec("Bucharest", "RO", 0.28, 0.26, 0.36),
+    CitySpec("Cluj-Napoca", "RO", 0.13, 0.15, 0.46),
+    CitySpec("Timisoara", "RO", 0.09, 0.09, 0.30),
+    CitySpec("Iasi", "RO", 0.09, 0.10, 0.33),
+    CitySpec("Brasov", "RO", 0.07, 0.07, 0.24),
+    CitySpec("Constanta", "RO", 0.08, 0.10, 0.00),  # big TikTok share, zero Spotify conversion (empty views)
+    CitySpec("Craiova", "RO", 0.06, 0.06, 0.20),
+    CitySpec("London", "UK", 0.09, 0.08, 0.35),     # Romanian diaspora converter
+    CitySpec("Milan", "IT", 0.06, 0.05, 0.27),      # Romanian diaspora converter
+    CitySpec("Madrid", "ES", 0.05, 0.04, 0.00),     # diaspora non-converting control
+)
+
+
+def daily_views_per_video(snapshots: Iterable[VideoSnapshotRow]) -> dict[str, dict[date, int]]:
+    """Convert cumulative snapshots into each video's daily incremental TikTok views."""
+    by_video: dict[str, list[VideoSnapshotRow]] = defaultdict(list)
+    for snap in snapshots:
+        by_video[snap.tiktok_video_id].append(snap)
+    per_video: dict[str, dict[date, int]] = {}
+    for video_id, video_snapshots in by_video.items():
+        daily: dict[date, int] = defaultdict(int)
+        previous_views = 0
+        for snap in sorted(video_snapshots, key=lambda s: s.captured_at):
+            daily[snap.captured_at.date()] += max(0, snap.views - previous_views)
+            previous_views = snap.views
+        per_video[video_id] = dict(daily)
+    return per_video
+
+
+def daily_views_from_snapshots(snapshots: Iterable[VideoSnapshotRow]) -> dict[date, int]:
+    """Convert cumulative video snapshots into total daily incremental TikTok views across a campaign."""
+    daily_totals: dict[date, int] = defaultdict(int)
+    for daily in daily_views_per_video(snapshots).values():
+        for day, views in daily.items():
+            daily_totals[day] += views
+    return dict(daily_totals)
+
+
+def sum_city_views_by_day(rows: Iterable[VideoCityViewRow]) -> dict[date, dict[str, int]]:
+    """Sum every video's city views into one campaign total per city and day."""
+    totals: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for row in rows:
+        totals[row.day][row.city] += row.views
+    return {day: dict(cities) for day, cities in totals.items()}
+
+
+class SimulatedVideoCityViewsSource(VideoCityViewsSource):
+    """Splits each video's daily views across cities by that video's own audience profile (MVP-17).
+
+    A profile multiplies each city's typical TikTok share, so two creators can reach different cities
+    with the same song: the pattern the cross-city attribution has to recover.
+    """
+
+    def __init__(
+        self,
+        daily_views_by_video: dict[str, dict[date, int]],
+        audience_by_video: dict[str, dict[str, float]] | None = None,
+        cities: Sequence[CitySpec] = (),
+        seed: int = 0,
+    ) -> None:
+        self._daily_views = daily_views_by_video
+        self._audience = audience_by_video or {}
+        self._cities = tuple(cities) or DEFAULT_DEMO_CITIES
+        self._seed = seed
+
+    def fetch_video_city_views(self, tiktok_video_ids: list[str], start: date, end: date) -> list[VideoCityViewRow]:
+        rows: list[VideoCityViewRow] = []
+        for video_id in tiktok_video_ids:
+            if video_id not in self._daily_views:
+                raise KeyError(f"No simulated daily views for video {video_id!r}")
+            for day in _days(start, end):
+                total = self._daily_views[video_id].get(day, 0)
+                if total <= 0:
+                    continue  # no views that day: no rows, never zero-filled
+                for spec, views in zip(self._cities, self._split(video_id, day, total)):
+                    rows.append(VideoCityViewRow(video_id, spec.city, spec.country, day, views, "simulated"))
+        return rows
+
+    def _split(self, video_id: str, day: date, total: int) -> list[int]:
+        profile = self._audience.get(video_id, {})
+        weights = [
+            spec.base_tiktok_share
+            * profile.get(spec.city, 1.0)
+            * _noise(self._seed + 17, f"videocity:{video_id}:{spec.city}", day, 0.18)
+            for spec in self._cities
+        ]
+        weight_sum = sum(weights)
+        return [round(total * w / weight_sum) for w in weights]
+
+
+from typing import Iterable
+
+
+class SimulatedCityPanelSource(CityPanelSource):
+    """Simulates daily Spotify for Artists city streams + daily TikTok location view shares (MVP-16).
+
+    In converting cities, daily TikTok views drive a 1-to-2-day lagged nonlinear S-curve jump in local
+    Spotify streams; in non-converting cities (conversion_strength=0), views do not move streams.
+    """
+
+    def __init__(
+        self,
+        song_baselines: dict[str, float],
+        daily_tiktok_views_by_song: dict[str, dict[date, int]],
+        cities: Sequence[CitySpec] = DEFAULT_DEMO_CITIES,
+        noise: float = 0.045,
+        weekly_amplitude: float = 0.10,
+        seed: int = 0,
+        city_views_by_song: dict[str, dict[date, dict[str, int]]] | None = None,
+    ) -> None:
+        self._baselines = song_baselines
+        self._daily_views = daily_tiktok_views_by_song
+        # When per-video city views exist, a city's views are the sum of its videos' views (MVP-17).
+        self._city_views = city_views_by_song or {}
+        self._cities = tuple(cities)
+        self._noise = noise
+        self._weekly_amplitude = weekly_amplitude
+        self._seed = seed
+
+    def fetch_daily_city_panel(self, song_key: str, start: date, end: date) -> list[DailyCityInputRow]:
+        if song_key not in self._baselines:
+            raise KeyError(f"No simulated city baseline for song {song_key!r}")
+        # Include 3 warm-up days before `start` so day-0 lagged TikTok exposure is deterministic.
+        all_days = _days(start - timedelta(days=3), end)
+        song_views_by_day = self._daily_views.get(song_key, {})
+
+        shares_by_day: dict[date, dict[str, float]] = {}
+        city_views_by_day: dict[date, dict[str, int]] = {}
+        song_city_views = self._city_views.get(song_key)
+        for day in all_days:
+            if song_city_views is not None:
+                day_views = {spec.city: song_city_views.get(day, {}).get(spec.city, 0) for spec in self._cities}
+                day_total = sum(day_views.values())
+                shares_by_day[day] = {
+                    city: (views / day_total if day_total else 0.0) for city, views in day_views.items()
+                }
+                city_views_by_day[day] = day_views
+                continue
+            total_views = song_views_by_day.get(day, 0)
+            raw_weights = {
+                spec.city: spec.base_tiktok_share * _noise(self._seed + 17, f"share:{song_key}:{spec.city}", day, 0.18)
+                for spec in self._cities
+            }
+            weight_sum = sum(raw_weights.values())
+            normalized = {city: w / weight_sum for city, w in raw_weights.items()}
+            shares_by_day[day] = normalized
+            city_views_by_day[day] = {city: round(total_views * share) for city, share in normalized.items()}
+
+        rows: list[DailyCityInputRow] = []
+        song_base = self._baselines[song_key]
+        for day in _days(start, end):
+            week_mult = _weekly_factor(day, self._weekly_amplitude)
+            for spec in self._cities:
+                city_base = max(50.0, song_base * spec.stream_share)
+                v_t = city_views_by_day[day][spec.city]
+                v_1 = city_views_by_day[day - timedelta(days=1)][spec.city]
+                v_2 = city_views_by_day[day - timedelta(days=2)][spec.city]
+                lagged_views = 0.25 * v_t + 0.45 * v_1 + 0.30 * v_2
+
+                intensity = lagged_views / city_base
+                # Hill S-curve: trickle views have tiny impact; crossing the viral threshold converts strongly.
+                half_sat = 0.65
+                hill = (intensity / half_sat) ** 2 / (1.0 + (intensity / half_sat) ** 2)
+                causal_mult = 1.0 + spec.conversion_strength * hill
+
+                streams_level = (
+                    city_base
+                    * week_mult
+                    * causal_mult
+                    * _noise(self._seed + 31, f"citystream:{song_key}:{spec.city}", day, self._noise)
+                )
+                rows.append(
+                    DailyCityInputRow(
+                        song_key=song_key,
+                        city=spec.city,
+                        country=spec.country,
+                        day=day,
+                        spotify_streams=max(1, round(streams_level)),
+                        tiktok_views_share=round(shares_by_day[day][spec.city], 4),
+                        tiktok_views=v_t,
+                        source="simulated",
+                    )
+                )
+        return rows

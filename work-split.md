@@ -53,6 +53,7 @@ Builds every screen from the Notion table. Starts on mock JSON that follows `lib
 - [ ] 1.11 Influencer flow: invite landing, "Login with TikTok" button, consent screen listing the fields we read, confirmation
 - [ ] 1.12 "Simulated data" tag on every number from seeded data
 - [ ] 1.13 Chat history list under campaigns (Could, do last)
+- [ ] 1.14 City Geo-Lift ML section / page: daily city timeline (actual vs ML counterfactual streams + daily TikTok views & % share + local anomaly markers) and ranked city conversion table from `getGeoLift(campaignId)` (`GET /api/campaigns/[id]/geolift`), tagged `simulated` with production Spotify for Artists + TikTok Locations note
 
 **Done when:** every screen works at 1440×900 against the real API on Vercel.
 
@@ -70,6 +71,7 @@ Owns the schema, the hosting and every API route except TikTok and chat. Everyon
 - [ ] 2.8 Verdict API: read the latest Verdict + LiftEstimate; "intermediate verdict" returns the latest intermediate one (HACKATHON SHORTCUT: precomputed by Job 3, no live Python call)
 - [ ] 2.9 Schema change requests from Jobs 3 and 4: one migration each, announced in the team chat
 - [ ] 2.10 Real email for invites (Should; otherwise the links are copied from the screen)
+- [x] 2.11 Additive City Geo-Lift schema (`CityDailyMetric`, `CityLiftEstimate`), `lib/geolift.ts`, `GET /api/campaigns/[id]/geolift`, and `getGeoLift` in `lib/api.ts` (MVP-16)
 
 **Done when:** a campaign created on the Vercel URL shows up in Neon and in the sidebar, and the dashboard API returns the seeded data.
 
@@ -88,6 +90,7 @@ Produces all the data the dashboard shows: the seeded demo data (MVP-14) and the
 - [ ] 3.9 `tests/test_lift_recovery.py`: the planted lift falls inside the estimated range (the jury proof)
 - [ ] 3.10 `campaign_summary.json` export for the chatbot (agreed with Job 4)
 - [ ] 3.11 Real adapters behind the same ports: chart streams and Chartex (Should; only shown live if time allows)
+- [x] 3.12 Daily City Geo-Lift ML (`CityPanelSource`, `SimulatedCityPanelSource`, `analysis/geolift.py` two-stage `scikit-learn` Gradient Boosting on `City × Day`, Neon persistence + recovery tests, MVP-16)
 
 **Done when:** `seed_demo.py` + `run_analysis.py` fill Neon from scratch in one command, and the recovery test passes.
 

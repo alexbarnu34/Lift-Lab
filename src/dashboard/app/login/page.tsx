@@ -71,7 +71,7 @@ export default function LoginPage() {
     <main className="centered">
       <div className="centered__card">
         {/* A plain link: "/" is the static showcase page, outside the React app. */}
-        <a href="/" className="brand centered__brand"><span className="mark" data-mark="ring" aria-hidden="true" />Lift Lab</a>
+        <a href="/" className="brand centered__brand"><span className="logo" aria-hidden="true" /><span className="visually-hidden">Lift Lab</span></a>
         <div className="stack stack--tight">
           <h1>Log in to your label</h1>
           <p className="muted">See what your TikTok campaigns turned into on Spotify in Romania.</p>
@@ -97,7 +97,7 @@ export default function LoginPage() {
           <p className={status && !sending ? "form__status form__status--error" : "form__status"} role="status">{status}</p>
         </form>
         <p className="muted note">
-          Demo account: <span className="mono">{DEMO_EMAIL}</span>. The demo runs on simulated data.
+          Demo account: <span className="mono">{DEMO_EMAIL}</span>.
         </p>
       </div>
     </main>

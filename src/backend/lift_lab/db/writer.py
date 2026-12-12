@@ -10,8 +10,10 @@ from typing import Any, Iterable
 
 import psycopg
 
+from lift_lab.analysis.attribution import InfluencerLiftShareResult
+from lift_lab.analysis.geolift import CityDailyEstimate, CityLiftSummaryResult
 from lift_lab.config import read_database_url
-from lift_lab.ports import DailySoundUsageRow, DailyStreamRow, VideoSnapshotRow
+from lift_lab.ports import DailySoundUsageRow, DailyStreamRow, VideoCityViewRow, VideoSnapshotRow
 
 
 def new_id() -> str:
@@ -305,19 +307,20 @@ class DatabaseWriter:
         method: str,
         id: str | None = None,
         computed_at: datetime | None = None,
+        positive_share: float | None = None,
     ) -> str:
         estimate_id = id or new_id()
         if computed_at is None:
             self._execute(
-                "INSERT INTO lift_estimate (id, campaign_id, extra_streams_per_day, low, high, method) "
-                "VALUES (%s, %s, %s, %s, %s, %s)",
-                (estimate_id, campaign_id, extra_streams_per_day, low, high, method),
+                "INSERT INTO lift_estimate (id, campaign_id, extra_streams_per_day, low, high, method, positive_share) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (estimate_id, campaign_id, extra_streams_per_day, low, high, method, positive_share),
             )
         else:
             self._execute(
-                "INSERT INTO lift_estimate (id, campaign_id, extra_streams_per_day, low, high, method, computed_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (estimate_id, campaign_id, extra_streams_per_day, low, high, method, computed_at),
+                "INSERT INTO lift_estimate (id, campaign_id, extra_streams_per_day, low, high, method, positive_share, "
+                "computed_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (estimate_id, campaign_id, extra_streams_per_day, low, high, method, positive_share, computed_at),
             )
         return estimate_id
 
@@ -346,3 +349,126 @@ class DatabaseWriter:
                 (verdict_id, campaign_id, lift_estimate_id, kind, situation, social_size, reason, computed_at),
             )
         return verdict_id
+
+    def clear_city_geolift(self, campaign_id: str) -> None:
+        self._execute("DELETE FROM city_daily_metric WHERE campaign_id = %s", (campaign_id,))
+        self._execute("DELETE FROM city_lift_estimate WHERE campaign_id = %s", (campaign_id,))
+
+    def insert_city_daily_metrics(self, campaign_id: str, rows: Iterable[CityDailyEstimate]) -> None:
+        with self._connection.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO city_daily_metric (campaign_id, city, country, date, tiktok_views_share, tiktok_views, "
+                "spotify_streams, counterfactual_streams, predicted_extra_streams, is_anomaly, source) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::data_source) "
+                "ON CONFLICT (campaign_id, city, date) DO UPDATE SET "
+                "country = EXCLUDED.country, tiktok_views_share = EXCLUDED.tiktok_views_share, "
+                "tiktok_views = EXCLUDED.tiktok_views, spotify_streams = EXCLUDED.spotify_streams, "
+                "counterfactual_streams = EXCLUDED.counterfactual_streams, "
+                "predicted_extra_streams = EXCLUDED.predicted_extra_streams, "
+                "is_anomaly = EXCLUDED.is_anomaly, source = EXCLUDED.source",
+                [
+                    (
+                        campaign_id,
+                        r.city,
+                        r.country,
+                        r.day,
+                        r.tiktok_views_share,
+                        r.tiktok_views,
+                        r.spotify_streams,
+                        r.counterfactual_streams,
+                        r.predicted_extra_streams,
+                        r.is_anomaly,
+                        r.source,
+                    )
+                    for r in rows
+                ],
+            )
+
+    def insert_city_lift_estimates(
+        self,
+        campaign_id: str,
+        rows: Iterable[CityLiftSummaryResult],
+        computed_at: datetime | None = None,
+    ) -> None:
+        ts = computed_at or datetime.utcnow()
+        with self._connection.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO city_lift_estimate (id, campaign_id, city, country, tiktok_views_share, "
+                "total_tiktok_views, extra_streams_per_day, low, high, lift_percent, is_converting, "
+                "anomaly_days, method, source, computed_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::data_source, %s) "
+                "ON CONFLICT (campaign_id, city) DO UPDATE SET "
+                "country = EXCLUDED.country, tiktok_views_share = EXCLUDED.tiktok_views_share, "
+                "total_tiktok_views = EXCLUDED.total_tiktok_views, "
+                "extra_streams_per_day = EXCLUDED.extra_streams_per_day, low = EXCLUDED.low, high = EXCLUDED.high, "
+                "lift_percent = EXCLUDED.lift_percent, is_converting = EXCLUDED.is_converting, "
+                "anomaly_days = EXCLUDED.anomaly_days, method = EXCLUDED.method, source = EXCLUDED.source, "
+                "computed_at = EXCLUDED.computed_at",
+                [
+                    (
+                        new_id(),
+                        campaign_id,
+                        r.city,
+                        r.country,
+                        r.tiktok_views_share,
+                        r.total_tiktok_views,
+                        r.extra_streams_per_day,
+                        r.low,
+                        r.high,
+                        r.lift_percent,
+                        r.is_converting,
+                        r.anomaly_days,
+                        r.method,
+                        r.source,
+                        ts,
+                    )
+                    for r in rows
+                ],
+            )
+
+    def insert_video_city_views(self, video_id: str, rows: Iterable[VideoCityViewRow]) -> None:
+        with self._connection.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO video_city_daily_view (video_id, city, country, date, views, source) "
+                "VALUES (%s, %s, %s, %s, %s, %s::data_source) "
+                "ON CONFLICT (video_id, city, date) DO UPDATE SET "
+                "country = EXCLUDED.country, views = EXCLUDED.views, source = EXCLUDED.source",
+                [(video_id, r.city, r.country, r.day, r.views, r.source) for r in rows],
+            )
+
+    def clear_influencer_lift_shares(self, campaign_id: str) -> None:
+        self._execute("DELETE FROM influencer_lift_share WHERE campaign_id = %s", (campaign_id,))
+
+    def insert_influencer_lift_shares(
+        self,
+        campaign_id: str,
+        rows: Iterable[InfluencerLiftShareResult],
+        computed_at: datetime | None = None,
+    ) -> None:
+        ts = computed_at or datetime.utcnow()
+        with self._connection.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO influencer_lift_share (id, campaign_id, influencer_id, lift_share, low, high, "
+                "lead_probability, confidence, city_lift_explained, converting_views_share, total_views, "
+                "method, source, computed_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::data_source, %s)",
+                [
+                    (
+                        new_id(),
+                        campaign_id,
+                        r.influencer_id,
+                        r.lift_share,
+                        r.low,
+                        r.high,
+                        r.lead_probability,
+                        r.confidence,
+                        r.city_lift_explained,
+                        r.converting_views_share,
+                        r.total_views,
+                        r.method,
+                        r.source,
+                        ts,
+                    )
+                    for r in rows
+                ],
+            )

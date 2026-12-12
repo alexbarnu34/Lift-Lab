@@ -42,6 +42,30 @@ class VideoSnapshotRow:
     source: DataSource
 
 
+@dataclass(frozen=True)
+class DailyCityInputRow:
+    """One song, one city, one day: daily TikTok location share & views paired with daily city Spotify streams."""
+    song_key: str
+    city: str
+    country: str
+    day: date
+    spotify_streams: int
+    tiktok_views_share: float  # 0..1 share of that day's campaign TikTok views occurring in this city
+    tiktok_views: int
+    source: DataSource
+
+
+@dataclass(frozen=True)
+class VideoCityViewRow:
+    """Views one campaign video got from one city on one day (the creator's audience by location)."""
+    tiktok_video_id: str
+    city: str
+    country: str
+    day: date
+    views: int
+    source: DataSource
+
+
 class StreamSource(ABC):
     @abstractmethod
     def fetch_daily_streams(self, song_key: str, start: date, end: date) -> list[DailyStreamRow]:
@@ -58,3 +82,19 @@ class VideoStatsSource(ABC):
     @abstractmethod
     def fetch_snapshots(self, tiktok_video_ids: list[str], start: datetime, end: datetime) -> list[VideoSnapshotRow]:
         """Snapshots of the given videos between start and end."""
+
+
+class CityPanelSource(ABC):
+    @abstractmethod
+    def fetch_daily_city_panel(self, song_key: str, start: date, end: date) -> list[DailyCityInputRow]:
+        """Daily city-level Spotify streams and TikTok location view shares/counts between start and end."""
+
+
+class VideoCityViewsSource(ABC):
+    @abstractmethod
+    def fetch_video_city_views(self, tiktok_video_ids: list[str], start: date, end: date) -> list[VideoCityViewRow]:
+        """Daily views per city for each given video between start and end (inclusive).
+
+        HACKATHON SHORTCUT: only a simulated adapter exists. Proper fix: an adapter on an official
+        TikTok source of per-video audience locations, once its endpoint and terms are confirmed.
+        """

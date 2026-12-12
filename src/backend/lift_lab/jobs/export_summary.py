@@ -39,7 +39,7 @@ def build_campaign_summary(dataset: DemoDataset, campaign: CampaignRecord, resul
     computed_day = campaign.end if campaign.is_finished else DATA_END
     joined = sum(1 for i in dataset.invites if i.campaign_id == campaign.id and i.status == "joined")
     invited = sum(1 for i in dataset.invites if i.campaign_id == campaign.id and i.status == "invited")
-    return {
+    summary: dict[str, Any] = {
         "campaign": {
             "title": campaign.title,
             "song": dataset.song(campaign.song_id).title,
@@ -69,6 +69,25 @@ def build_campaign_summary(dataset: DemoDataset, campaign: CampaignRecord, resul
         },
         "sources": [source],
     }
+    if result.geolift is not None:
+        summary["cityGeoLift"] = [
+            {
+                "city": c.city,
+                "country": c.country,
+                "tiktokViewsShare": c.tiktok_views_share,
+                "totalTiktokViews": c.total_tiktok_views,
+                "extraStreamsPerDay": _clean_int_or_float(c.extra_streams_per_day),
+                "low": _clean_int_or_float(c.low),
+                "high": _clean_int_or_float(c.high),
+                "liftPercent": c.lift_percent,
+                "isConverting": c.is_converting,
+                "anomalyDays": c.anomaly_days,
+                "method": c.method,
+                "source": c.source,
+            }
+            for c in result.geolift.cities
+        ]
+    return summary
 
 
 def _clean_int_or_float(value: float) -> int | float:

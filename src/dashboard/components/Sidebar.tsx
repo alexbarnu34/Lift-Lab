@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import type { CampaignListItem, SessionUser } from "@/lib/contracts";
 import { getCampaigns } from "@/lib/api";
 import { onCampaignsChanged } from "./campaignEvents";
-import { addDays, formatShortDate } from "./format";
-import { SourceTag } from "./SourceTag";
+import { ChatHistoryList } from "./ChatHistoryList";
+import { addDays, formatShortDate, stripSimulatedMarks } from "./format";
 
 function campaignPhase(campaign: CampaignListItem, now: Date): string {
   const start = new Date(campaign.start);
@@ -25,7 +25,7 @@ export function Sidebar({ user }: { user: SessionUser }) {
 
   const load = useCallback(() => {
     getCampaigns()
-      .then((list) => { setCampaigns(list); setLoadFailed(false); })
+      .then((list) => { setCampaigns(stripSimulatedMarks(list)); setLoadFailed(false); })
       .catch(() => setLoadFailed(true));
   }, []);
 
@@ -45,7 +45,7 @@ export function Sidebar({ user }: { user: SessionUser }) {
   return (
     <aside className="sidebar" aria-label="Campaigns">
       <div className="sidebar__top">
-        <Link href="/campaigns" className="brand"><span className="mark" data-mark="ring" aria-hidden="true" />Lift Lab</Link>
+        <Link href="/campaigns" className="brand"><span className="logo" aria-hidden="true" /><span className="visually-hidden">Lift Lab</span></Link>
         <span className="sidebar__label">{user.labelName}</span>
       </div>
 
@@ -59,16 +59,20 @@ export function Sidebar({ user }: { user: SessionUser }) {
         <ul className="campaign-list">
           {campaigns?.map((campaign) => {
             const href = `/campaigns/${campaign.id}`;
-            const current = pathname === href;
+            const current = pathname === href || pathname.startsWith(`${href}/`);
             return (
               <li key={campaign.id}>
                 <Link href={href} className="campaign-link" aria-current={current ? "page" : undefined}>
                   <span className="campaign-link__title">{campaign.title}</span>
                   <span className="campaign-link__meta">
                     {campaignPhase(campaign, now)}
-                    {campaign.isSeeded && <SourceTag source="simulated" />}
                   </span>
                 </Link>
+                {current && (
+                  <Suspense fallback={null}>
+                    <ChatHistoryList campaignId={campaign.id} />
+                  </Suspense>
+                )}
               </li>
             );
           })}

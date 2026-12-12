@@ -21,7 +21,7 @@ VALID_TIMINGS = {"followed", "came_first", "no_change", None}
 
 
 def _assert_matches_campaign_summary_contract(summary: dict[str, Any]) -> None:
-    assert set(summary.keys()) == {
+    required_keys = {
         "campaign",
         "targets",
         "waves",
@@ -30,6 +30,8 @@ def _assert_matches_campaign_summary_contract(summary: dict[str, Any]) -> None:
         "influencers",
         "sources",
     }
+    assert required_keys.issubset(summary.keys())
+    assert set(summary.keys()).issubset(required_keys | {"cityGeoLift"})
     campaign = summary["campaign"]
     assert set(campaign.keys()) == {"title", "song", "artist", "start", "durationDays", "timeElapsedRatio"}
     date.fromisoformat(campaign["start"])
@@ -60,6 +62,26 @@ def _assert_matches_campaign_summary_contract(summary: dict[str, Any]) -> None:
 
     assert set(summary["influencers"].keys()) == {"joined", "invited", "videos"}
     assert set(summary["sources"]).issubset(VALID_SOURCES)
+
+    if "cityGeoLift" in summary:
+        assert len(summary["cityGeoLift"]) == 10
+        for item in summary["cityGeoLift"]:
+            assert set(item.keys()) == {
+                "city",
+                "country",
+                "tiktokViewsShare",
+                "totalTiktokViews",
+                "extraStreamsPerDay",
+                "low",
+                "high",
+                "liftPercent",
+                "isConverting",
+                "anomalyDays",
+                "method",
+                "source",
+            }
+            assert item["source"] in VALID_SOURCES
+            assert 0.0 <= item["tiktokViewsShare"] <= 1.0
 
 
 def test_demo_dataset_dates_and_verdicts_ready_for_hackathon():

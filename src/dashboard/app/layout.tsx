@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { DM_Mono, Funnel_Display, Funnel_Sans } from "next/font/google";
+import { DM_Mono, Lexend } from "next/font/google";
 import "./globals.css";
 
-// Type pairing dealt by the design skill for a software product: Funnel Display / Funnel Sans + DM Mono.
-const display = Funnel_Display({ subsets: ["latin", "latin-ext"], variable: "--font-display", display: "swap" });
-const text = Funnel_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-text", display: "swap" });
+// Lexend everywhere (user, 2026-12-12, matched from their sample): one family for headings, data and text;
+// latin-ext carries the Romanian ă, â, î, ș, ț. DM Mono only for source tags.
+const lexend = Lexend({ subsets: ["latin", "latin-ext"], weight: ["300", "400", "500", "600", "700"], variable: "--font-text", display: "swap" });
 const mono = DM_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono", display: "swap" });
 
 export const metadata = {
@@ -13,11 +13,11 @@ export const metadata = {
   icons: { icon: "/favicon.svg" },
 };
 
-export const viewport = { themeColor: "#f7efe7" };
+export const viewport = { themeColor: "#d9c9bd" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-radius="soft" data-buttons="solid" className={`${display.variable} ${text.variable} ${mono.variable}`}>
+    <html lang="en" data-radius="soft" data-buttons="solid" className={`${lexend.variable} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );

@@ -127,9 +127,12 @@ model Campaign {
   videos        Video[]
   controlSongs  ControlSong[]
   waves         Wave[]
-  liftEstimates LiftEstimate[]
-  verdicts      Verdict[]
-  chatThreads   ChatThread[]
+  liftEstimates     LiftEstimate[]
+  verdicts          Verdict[]
+  chatThreads       ChatThread[]
+  cityDailyMetrics  CityDailyMetric[]
+  cityLiftEstimates CityLiftEstimate[]
+  influencerLiftShares InfluencerLiftShare[]
 
   @@map("campaign")
 }
@@ -156,6 +159,7 @@ model Influencer {
   displayName  String?              @map("display_name") /// only with consent
   campaigns    CampaignInfluencer[]
   videos       Video[]
+  liftShares   InfluencerLiftShare[]
 
   @@map("influencer")
 }
@@ -189,6 +193,7 @@ model Video {
   source        DataSource
   snapshots     VideoSnapshot[]
   anomalies     Anomaly[]
+  cityViews     VideoCityDailyView[]
 
   @@map("video")
 }
@@ -295,6 +300,7 @@ model LiftEstimate {
   low                Float
   high               Float
   method             String
+  positiveShare      Float?    @map("positive_share") /// 0..1 of bootstrap resamples with more streams; the verdict's confidence
   computedAt         DateTime  @default(now()) @map("computed_at")
   verdicts           Verdict[]
 
@@ -339,4 +345,90 @@ model ChatMessage {
   createdAt        DateTime   @default(now()) @map("created_at")
 
   @@map("chat_message")
+}
+
+// ---------- city geo-lift ML (daily City x Day panel, MVP-16) ----------
+
+/// Daily city-level Spotify streams paired with daily TikTok location share & views, plus ML counterfactual.
+model CityDailyMetric {
+  campaignId            String     @map("campaign_id")
+  campaign              Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  city                  String
+  country               String
+  date                  DateTime   @db.Date
+  tiktokViewsShare      Float      @map("tiktok_views_share")
+  tiktokViews           Int        @map("tiktok_views")
+  spotifyStreams        Int        @map("spotify_streams")
+  counterfactualStreams Float      @map("counterfactual_streams")
+  predictedExtraStreams Float      @map("predicted_extra_streams")
+  isAnomaly             Boolean    @default(false) @map("is_anomaly")
+  source                DataSource
+
+  @@id([campaignId, city, date])
+  @@index([campaignId, date])
+  @@map("city_daily_metric")
+}
+
+/// Per-city ML Geo-Lift summary over the campaign window (Gradient Boosting Double-ML + bootstrap range).
+model CityLiftEstimate {
+  id                 String     @id @default(cuid())
+  campaignId         String     @map("campaign_id")
+  campaign           Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  city               String
+  country            String
+  tiktokViewsShare   Float      @map("tiktok_views_share")
+  totalTiktokViews   Int        @map("total_tiktok_views")
+  extraStreamsPerDay Float      @map("extra_streams_per_day")
+  low                Float
+  high               Float
+  liftPercent        Float      @map("lift_percent")
+  isConverting       Boolean    @map("is_converting")
+  anomalyDays        Int        @default(0) @map("anomaly_days")
+  method             String
+  source             DataSource
+  computedAt         DateTime   @default(now()) @map("computed_at")
+
+  @@unique([campaignId, city])
+  @@map("city_lift_estimate")
+}
+
+// ---------- influencer attribution across cities (MVP-17) ----------
+
+/// Daily views of one campaign video from one city (the creator's video audience by location).
+/// Demo rows are simulated through VideoCityViewsSource; the production feed is not confirmed yet.
+model VideoCityDailyView {
+  videoId String     @map("video_id")
+  video   Video      @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  city    String
+  country String
+  date    DateTime   @db.Date
+  views   Int
+  source  DataSource
+
+  @@id([videoId, city, date])
+  @@map("video_city_daily_view")
+}
+
+/// How much of the campaign's city lift one influencer's city reach explains (cross-city attribution).
+/// A share of the lift with a range, never a stream count per clip or per person.
+model InfluencerLiftShare {
+  id                   String     @id @default(cuid())
+  campaignId           String     @map("campaign_id")
+  campaign             Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  influencerId         String     @map("influencer_id")
+  influencer           Influencer @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  liftShare            Float      @map("lift_share") /// 0..1 of the explained city lift
+  low                  Float
+  high                 Float
+  leadProbability      Float      @default(0) @map("lead_probability") /// 0..1 of resamples where they explain the most
+  confidence           Float      @default(0) /// 0..1 of resamples that give them the same role (led / helped / little)
+  cityLiftExplained    Float      @default(0) @map("city_lift_explained") /// R^2 across cities, same for the whole campaign
+  convertingViewsShare Float      @map("converting_views_share") /// 0..1 of their views seen in converting cities
+  totalViews           Int        @map("total_views")
+  method               String
+  source               DataSource
+  computedAt           DateTime   @default(now()) @map("computed_at")
+
+  @@unique([campaignId, influencerId])
+  @@map("influencer_lift_share")
 }
