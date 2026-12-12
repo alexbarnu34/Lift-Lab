@@ -181,14 +181,6 @@ export interface CountryDailyPoint {
   source: DataSource;
 }
 
-/** One chart week: the week's total Spotify streams and its rank. A week outside the chart has no point. */
-export interface CountryWeeklyPoint {
-  week: string; // ISO date as kworb lists the chart week
-  spotifyStreams: number | null;
-  spotifyRank: number | null;
-  source: DataSource;
-}
-
 export interface CountryLiftSummary {
   country: string;
   countryCode: string; // RO, AT, DE, ES, IT, GB, FR, US, NL, BE, IE
@@ -222,8 +214,6 @@ export interface CampaignGeoLiftView {
   totalPanelObservations: number;
   countries: CountryLiftSummary[];
   dailyByCountry: Record<string, CountryDailyPoint[]>;
-  /** The song's real weekly chart history in each country over the year before the campaign ends (kworb). */
-  weeklyByCountry?: Record<string, CountryWeeklyPoint[]>;
   productionSourcesNote: string;
   /** Which influencer's city reach lines up with where the city lift happened (MVP-17). */
   attribution: CampaignAttributionView | null;
@@ -276,6 +266,9 @@ export interface CampaignAttributionView {
   /** Set when one influencer leads in at least ATTRIBUTION_LEAD_THRESHOLD of the resamples. */
   leaderId: string | null;
   leadThreshold: number;
+  /** converting: the clear country lift is split. small_gains: no country rose clearly, so the small daily gains in
+   *  the charted countries are split instead; weak evidence, no leader is named. */
+  basis: "converting" | "small_gains";
   influencers: InfluencerAttribution[];
 }
 

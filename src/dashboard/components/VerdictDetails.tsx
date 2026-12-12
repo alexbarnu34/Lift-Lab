@@ -110,7 +110,9 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
           {attribution && front ? (
             <>
               <p className="detail__lede">
-                {leader ? <><b>{leader.name}</b> led the country lift.</> : <>Not clear yet who led: {front.name} is first in {confidencePercent(front.leadProbability)} of resamples.</>}
+                {attribution.basis === "small_gains"
+                  ? <>No country rose clearly, so this splits only the small daily gains: weak evidence.</>
+                  : leader ? <><b>{leader.name}</b> led the country lift.</> : <>Not clear yet who led: {front.name} is first in {confidencePercent(front.leadProbability)} of resamples.</>}
               </p>
               <p className="box__note">
                 Confidence {confidencePercent(front.leadProbability)} · their views explain {percent(attribution.cityLiftExplained)} of the daily rises in country streams
@@ -124,7 +126,7 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
                   </li>
                 ))}
               </ul>
-              <p className="box__note">Share of the country lift each influencer’s reach explains.</p>
+              <p className="box__note">{attribution.basis === "small_gains" ? "Share of the small daily gains" : "Share of the country lift"} each influencer’s reach explains.</p>
             </>
           ) : (
             <p className="box__note">{geo.countries.some((c) => c.isConverting)

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { assessCampaign, DAY, iso, measureMarket, METHOD, PRE_DAYS, windowFor } from "./measurement";
 import { attributeCountryLift, type CountryDay, type InfluencerViews } from "./attribution";
 import { COUNTRY_NAMES } from "./gbrEvaluator";
+import { measureSimulatedMarket } from "./simulatedMarkets";
 import { TRAINED_THROUGH } from "./gbrEvaluator";
 
 const reasons: Record<Situation, string> = {
@@ -76,6 +77,16 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
       const keywords = campaign.song.keywords.filter(k => k.countryCode === cc).map(k => k.keyword);
       return [cc, measureMarket([...rows, ...candidates], songId, window, keywords, excluded)];
     }));
+    // Countries with no real chart estimate take the campaign's simulated panel, if the demo seed wrote one.
+    // Romania, and so the verdict, always stays on the real chart rows.
+    const panel = await tx.simulatedCountryDay.findMany({
+      where: { campaignId, date: { gte: date.gte, lt: date.lt } },
+      select: { countryCode: true, date: true, streams: true },
+    });
+    for (const cc of new Set(panel.map(r => r.countryCode))) {
+      if (cc === "RO" || results.get(cc)?.summary) continue;
+      results.set(cc, measureSimulatedMarket(panel, cc, window));
+    }
     const ro = results.get("RO")!;
     const { waves, views, status, situation } = assessCampaign(ro, campaign.videos, window);
     const socialSource: DataSource = campaign.videos.some(v => v.source === "simulated") ? "simulated" : "tiktok";

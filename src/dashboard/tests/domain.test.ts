@@ -39,7 +39,7 @@ function person(name: string, conversion: InfluencerAttribution["conversion"], l
 
 const cities = [country("Romania", 37.6, true, 0.18), country("Germany", 25, true, 0.08), country("Italy", 19, true, 0.06), country("Austria", 0.6, false, 0.1), country("Spain", -1, false, 0.04)];
 const attribution: CampaignAttributionView = {
-  method: "test", cityLiftExplained: 0.8, leaderId: "Ana", leadThreshold: 0.8,
+  method: "test", cityLiftExplained: 0.8, leaderId: "Ana", leadThreshold: 0.8, basis: "converting",
   influencers: [person("Ana", "very_high", 0.86), person("Daria", "high"), person("Emil", "low"), person("Florin", "very_low")],
 };
 

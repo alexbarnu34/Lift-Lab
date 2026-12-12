@@ -65,7 +65,7 @@ function selectControls(target: Series, series: Map<string, Series>, start: numb
   return candidates.sort((a, b) => a.score - b.score || a.id.localeCompare(b.id)).slice(0, 4);
 }
 
-type CountryResult = {
+export type CountryResult = {
   status: AnalysisStatus;
   points: CountryDailyPoint[];
   summary?: CountryLiftSummary;

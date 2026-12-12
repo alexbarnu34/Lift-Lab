@@ -28,7 +28,18 @@ test("credits a converting country's lift to whoever reached it, and nobody for 
   assert.ok(first.convertingViewsShare > second.convertingViewsShare);
 });
 
-test("no converting country means no lift to split", () => {
+test("only falling days: nothing to split", () => {
   const result = attributeCountryLift(lift("RO", -50), new Set(), new Set(["RO"]), names, [person("ana", { RO: 100 })], "simulated");
   assert.equal(result, null);
+});
+
+test("no clear rise anywhere: the small daily gains are split, with no leader and no high conversion", () => {
+  const ana = person("ana", { RO: 900 });
+  const bogdan = person("bogdan", { RO: 100 });
+  const result = attributeCountryLift(lift("RO", 80), new Set(), new Set(["RO"]), names, [ana, bogdan], "simulated");
+  assert.ok(result);
+  assert.equal(result.basis, "small_gains");
+  assert.equal(result.leaderId, null);
+  assert.equal(result.influencers[0].influencerId, "ana");
+  assert.ok(result.influencers.every((i) => i.conversion === "low" || i.conversion === "very_low"));
 });

@@ -5,6 +5,7 @@ import type {
   ConfidenceLevel,
   InfluencerAttribution,
   InfluencerCityReach,
+  InfluencerConversion,
 } from "../contracts";
 import { conversionOf } from "../domain/conversion";
 import { DAY } from "./measurement";
@@ -60,6 +61,10 @@ function credit(days: CountryDay[], people: InfluencerViews[]): number[] {
   return out;
 }
 
+// Gains that never cleared the range cannot show high conversion, whoever brought them.
+const capAtLow = (level: InfluencerConversion): InfluencerConversion =>
+  level === "very_high" || level === "high" || level === "medium" ? "low" : level;
+
 const shares = (credits: number[]) => {
   const total = credits.reduce((a, b) => a + b, 0);
   return credits.map((c) => (total > 0 ? c / total : 0));
@@ -96,9 +101,14 @@ export function attributeCountryLift(
   people: InfluencerViews[],
   source: DataSource,
 ): CampaignAttributionView | null {
-  const counted = days.filter((d) => converting.has(d.countryCode));
+  if (people.length === 0) return null;
+  // No country rose clearly: the small daily gains in charted countries are split instead, as weak evidence,
+  // so the brief still shows every influencer with a range and a confidence, and names no leader.
+  const clear = days.filter((d) => converting.has(d.countryCode));
+  const basis = shares(credit(clear, people)).some((s) => s > 0) ? "converting" : "small_gains";
+  const counted = basis === "converting" ? clear : days.filter((d) => measured.has(d.countryCode));
   const point = shares(credit(counted, people));
-  if (people.length === 0 || point.every((s) => s === 0)) return null;
+  if (point.every((s) => s === 0)) return null;
 
   // Bootstrap over campaign days: the same day for every country, so a resample keeps a day's countries together.
   const dayList = [...new Set(counted.map((d) => d.day))].sort((a, b) => a - b);
@@ -148,7 +158,7 @@ export function attributeCountryLift(
       low: sorted[Math.floor(RESAMPLES * 0.025)], high: sorted[Math.floor(RESAMPLES * 0.975) - 1],
       leadProbability: draws.filter((d) => topIndex(d) === i).length / RESAMPLES,
       role, confidence: sameRole, confidenceLevel: confidenceLevel(sameRole),
-      conversion: conversionOf(point[i], viewsShare),
+      conversion: basis === "converting" ? conversionOf(point[i], viewsShare) : capAtLow(conversionOf(point[i], viewsShare)),
       viewsShareOfCampaign: viewsShare,
       convertingViewsShare: total > 0 ? byCountry.filter(([cc]) => converting.has(cc)).reduce((s, [, v]) => s + v, 0) / total : 0,
       totalViews: total,
@@ -156,12 +166,13 @@ export function attributeCountryLift(
     };
   }).sort((a, b) => b.liftShare - a.liftShare);
 
-  const leader = influencers.find((x) => x.leadProbability >= ATTRIBUTION_LEAD_THRESHOLD);
+  const leader = basis === "converting" ? influencers.find((x) => x.leadProbability >= ATTRIBUTION_LEAD_THRESHOLD) : undefined;
   return {
     method: ATTRIBUTION_METHOD,
     cityLiftExplained: liftExplained(counted, people),
     leaderId: leader?.influencerId ?? null,
     leadThreshold: ATTRIBUTION_LEAD_THRESHOLD,
+    basis,
     influencers,
   };
 }

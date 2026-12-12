@@ -13,7 +13,7 @@ import psycopg
 from lift_lab.analysis.attribution import InfluencerLiftShareResult
 from lift_lab.analysis.geolift import CityDailyEstimate, CityLiftSummaryResult
 from lift_lab.config import read_database_url
-from lift_lab.ports import DailySoundUsageRow, DailyStreamRow, VideoCityViewRow, VideoSnapshotRow
+from lift_lab.ports import DailyCityInputRow, DailySoundUsageRow, DailyStreamRow, VideoCityViewRow, VideoSnapshotRow
 
 
 def new_id() -> str:
@@ -56,6 +56,14 @@ class DatabaseWriter:
         self._execute(
             "DELETE FROM campaign WHERE id = ANY(%s) AND hashtag = ANY(%s)",
             (list(campaign_ids), list(hashtags)),
+        )
+
+    def clear_unlinked_demo_creators(self, email_domain: str) -> None:
+        """Remove made-up creators (reserved demo domain) that no campaign links to any more."""
+        self._execute(
+            "DELETE FROM influencer i WHERE i.email LIKE %s "
+            "AND NOT EXISTS (SELECT 1 FROM campaign_influencer ci WHERE ci.influencer_id = i.id)",
+            ("%" + email_domain,),
         )
 
     def clear_campaign_analysis(self, campaign_id: str, kind: str | None = None) -> None:
@@ -370,6 +378,24 @@ class DatabaseWriter:
                 [(campaign_id, r.city, r.country, r.day, r.tiktok_views, r.tiktok_views_share,
                   r.spotify_streams, r.counterfactual_streams, r.predicted_extra_streams, bool(r.is_anomaly))
                  for r in rows if r.source == "simulated"],
+            )
+
+    def insert_simulated_country_days(self, campaign_id: str, rows: Iterable[DailyCityInputRow]) -> None:
+        """A simulated country panel for a campaign. baseline/extra hold the pre-campaign average and the gap
+        to it, plain context only: the app estimates its own counterfactual from the streams."""
+        rows = [r for r in rows if r.source == "simulated"]
+        pre_level: dict[str, float] = {}
+        first_day = min((r.day for r in rows), default=None)
+        for code in {r.country for r in rows}:
+            pre = [r.spotify_streams for r in rows if r.country == code and first_day and (r.day - first_day).days < 14]
+            pre_level[code] = sum(pre) / len(pre) if pre else 0.0
+        with self._connection.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO simulated_country_day "
+                "(campaign_id, country, country_code, date, views, share, streams, baseline, extra, anomaly) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, false)",
+                [(campaign_id, r.city, r.country, r.day, r.tiktok_views, r.tiktok_views_share, r.spotify_streams,
+                  pre_level[r.country], r.spotify_streams - pre_level[r.country]) for r in rows],
             )
 
     def insert_city_lift_estimates(

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CountryDailyPoint, CountryLiftSummary, CountryWeeklyPoint } from "@/lib/contracts";
+import type { CountryDailyPoint, CountryLiftSummary } from "@/lib/contracts";
 import { AttributionPanel } from "./AttributionPanel";
 import { GeoSkeleton } from "./Skeletons";
 import { SourceTag } from "./SourceTag";
@@ -52,13 +52,6 @@ export function GeoLiftSection({ state, onRetry }: { state: GeoLiftState; onRetr
               days={state.geo.dailyByCountry[selected] ?? []}
               campaignStart={state.geo.campaignStart}
             />
-            {(state.geo.weeklyByCountry?.[selected]?.filter((w) => w.spotifyStreams !== null).length ?? 0) >= MIN_WEEKS && (
-              <WeeklyHistory
-                country={state.geo.countries.find((row) => row.countryCode === selected)!.country}
-                weeks={state.geo.weeklyByCountry![selected]}
-                campaignStart={state.geo.campaignStart}
-              />
-            )}
             {state.geo.attribution && <AttributionPanel attribution={state.geo.attribution} />}
           </div>
         </>
@@ -208,7 +201,7 @@ function CountryChart({ country, days, campaignStart }: { country: CountryLiftSu
           </p>
         </div>
         <ul className="geo-legend" aria-label="Legend">
-          <li><i className="geo-key geo-key--real" />Spotify + YouTube (real)</li>
+          <li><i className="geo-key geo-key--real" />{country.source === "simulated" ? "Spotify streams" : "Spotify + YouTube (real)"}</li>
           <li><i className="geo-key geo-key--without" />Without the campaign (ML)</li>
           <li><i className="geo-key geo-key--spike" />TikTok spike</li>
         </ul>
@@ -282,98 +275,6 @@ function CountryChart({ country, days, campaignStart }: { country: CountryLiftSu
             <span>Without the campaign <span className="num">{active.counterfactualStreams == null ? "no data" : formatInteger(Math.round(active.counterfactualStreams))}</span></span>
             <span>TikTok views <span className="num">{active.tiktokViews == null ? "no data" : formatInteger(active.tiktokViews)}</span></span>
             {active.isAnomaly && <span className="geo-tip__spike">TikTok spike</span>}
-            <SourceTag source={active.source} />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Fewer charted weeks than this tell no story about the year: the chart stays hidden. */
-const MIN_WEEKS = 6;
-const WEEK_H = 160;
-const WEEK_PAD = { left: 48, right: 16, top: 12, bottom: 22 };
-
-/** The song's past year in one country: real weekly chart streams, so the campaign sits in its longer story. */
-function WeeklyHistory({ country, weeks, campaignStart }: { country: string; weeks: CountryWeeklyPoint[]; campaignStart: string }) {
-  const { ref, width } = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<number | null>(null);
-  const charted = useMemo(() => weeks.filter((w) => w.spotifyStreams !== null), [weeks]);
-
-  const geometry = useMemo(() => {
-    if (charted.length < 2 || width === 0) return null;
-    const times = charted.map((w) => Date.parse(w.week));
-    const t0 = times[0], t1 = Math.max(times[times.length - 1], Date.parse(campaignStart));
-    const yTicks = niceTicks(0, Math.max(...charted.map((w) => w.spotifyStreams!)), 3);
-    const yMax = yTicks[yTicks.length - 1];
-    const plotW = width - WEEK_PAD.left - WEEK_PAD.right;
-    const x = (t: number) => WEEK_PAD.left + ((t - t0) / Math.max(1, t1 - t0)) * plotW;
-    const y = (v: number) => WEEK_PAD.top + (1 - v / yMax) * (WEEK_H - WEEK_PAD.top - WEEK_PAD.bottom);
-    // A week outside the chart breaks the line: no bridge over weeks we have no number for.
-    let pen = "M";
-    let previous = -Infinity;
-    const line = charted.map((w, i) => {
-      if (times[i] - previous > 8 * 86_400_000) pen = "M";
-      const point = `${pen}${x(times[i]).toFixed(1)},${y(w.spotifyStreams!).toFixed(1)}`;
-      pen = "L";
-      previous = times[i];
-      return point;
-    }).join("");
-    return { x, y, yTicks, times, line, start: x(Date.parse(campaignStart)) };
-  }, [charted, width, campaignStart]);
-
-  const active = hover === null ? null : charted[hover];
-
-  function pointAt(clientX: number, svg: SVGSVGElement) {
-    if (!geometry) return;
-    const at = clientX - svg.getBoundingClientRect().left;
-    let best = 0;
-    geometry.times.forEach((t, i) => { if (Math.abs(geometry.x(t) - at) < Math.abs(geometry.x(geometry.times[best]) - at)) best = i; });
-    setHover(best);
-  }
-
-  return (
-    <div className="card geo-chart">
-      <div className="geo-chart__head">
-        <div>
-          <h3 className="geo-chart__city">{country}: the past year</h3>
-          <p className="geo-chart__fig muted">
-            Weekly Spotify chart streams, {charted.length} charted weeks <SourceTag source={charted[0]?.source ?? "kworb"} />
-          </p>
-        </div>
-      </div>
-      <div className="geo-chart__plot geo-chart__plot--weekly" ref={ref}>
-        {geometry && (
-          <svg
-            width={width}
-            height={WEEK_H}
-            role="img"
-            aria-label={`${country}: weekly Spotify chart streams over the past year`}
-            onPointerMove={(event) => pointAt(event.clientX, event.currentTarget)}
-            onPointerLeave={() => setHover(null)}
-          >
-            {geometry.yTicks.map((tick) => (
-              <g key={tick}>
-                <line className="geo-grid" x1={WEEK_PAD.left} x2={width - WEEK_PAD.right} y1={geometry.y(tick)} y2={geometry.y(tick)} />
-                <text className="geo-axis" x={WEEK_PAD.left - 8} y={geometry.y(tick)} dy="0.32em" textAnchor="end">{formatCompact(tick)}</text>
-              </g>
-            ))}
-            <line className="geo-start" x1={geometry.start} x2={geometry.start} y1={WEEK_PAD.top - 6} y2={WEEK_H - WEEK_PAD.bottom} />
-            <text className="geo-axis geo-axis--start" x={geometry.start - 6} y={WEEK_PAD.top + 4} textAnchor="end">Campaign</text>
-            <path className="geo-line geo-line--real" d={geometry.line} />
-            {active && hover !== null && (
-              <circle className="geo-dot" cx={geometry.x(geometry.times[hover])} cy={geometry.y(active.spotifyStreams!)} r={4} />
-            )}
-            <text className="geo-axis" x={WEEK_PAD.left} y={WEEK_H - 4}>{formatShortDate(charted[0].week)}</text>
-            <text className="geo-axis" x={width - WEEK_PAD.right} y={WEEK_H - 4} textAnchor="end">{formatShortDate(charted[charted.length - 1].week)}</text>
-          </svg>
-        )}
-        {active && hover !== null && geometry && (
-          <div className="geo-tip" role="status" style={{ left: Math.min(Math.max(geometry.x(geometry.times[hover]) - 100, 0), width - 200) }}>
-            <b>Week of {formatShortDate(active.week)}</b>
-            <span>Streams <span className="num">{formatInteger(active.spotifyStreams!)}</span></span>
-            {active.spotifyRank !== null && <span>Chart rank <span className="num">#{active.spotifyRank}</span></span>}
             <SourceTag source={active.source} />
           </div>
         )}

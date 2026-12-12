@@ -39,13 +39,20 @@ export function AttributionPanel({ attribution }: { attribution: CampaignAttribu
   const leader = attribution.influencers.find((i) => i.influencerId === attribution.leaderId);
   const front = attribution.influencers[0];
   const converted = attribution.influencers.filter((i) => i.conversion === "very_high" || i.conversion === "high").length;
+  const small = attribution.basis === "small_gains";
+  const what = small ? "the small gains" : "the country lift";
 
   return (
     <div className="card attr">
       <div className="attr__head">
         <div>
-          <h3 className="attr__title">Who drove the country lift</h3>
-          {leader ? (
+          <h3 className="attr__title">Who drove {what}</h3>
+          {small ? (
+            <p className="attr__lede">
+              No country rose clearly above similar songs, so this splits only the small daily gains. Read it as weak
+              evidence: nobody is named as the leader.
+            </p>
+          ) : leader ? (
             <p className="attr__lede">
               Most of the country lift lines up with <b>{leader.name}</b>.
             </p>
@@ -73,14 +80,14 @@ export function AttributionPanel({ attribution }: { attribution: CampaignAttribu
         <div>
           <dt>High conversion</dt>
           <dd><span className="num">{converted} of {attribution.influencers.length}</span></dd>
-          <p className="muted">influencers carry most of the country lift</p>
+          <p className="muted">influencers carry most of {what}</p>
         </div>
       </dl>
 
       <div className="attr-list">
         <div className="attr-row attr-row--head" aria-hidden="true">
           <span>Influencer</span>
-          <span>Share of the country lift</span>
+          <span>Share of {what}</span>
           <span>Confidence</span>
           <span>Telling country</span>
           <span />
@@ -92,7 +99,7 @@ export function AttributionPanel({ attribution }: { attribution: CampaignAttribu
 
       <p className="note muted">
         How we read it: every day, each country’s extra streams are credited to the influencers whose views were there in the
-        2 days before; a country that did not rise credits nobody. Ranges and confidence come from resampling the campaign days.
+        2 days before; a country that did not rise credits nobody. {small ? "With no clear rise anywhere, the small daily gains of the charted countries are split the same way. " : ""}Ranges and confidence come from resampling the campaign days.
       </p>
     </div>
   );
