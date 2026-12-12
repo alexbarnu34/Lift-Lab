@@ -7,7 +7,7 @@ from typing import Any
 
 import psycopg
 
-from lift_lab.ports.sources import DailyStreamRow, DataSource, VideoSnapshotRow
+from lift_lab.ports.sources import DailyCityInputRow, DailyStreamRow, DataSource, VideoSnapshotRow
 
 
 class CampaignNotFoundError(LookupError):
@@ -26,6 +26,7 @@ class CampaignAnalysisInputs:
     weak_control_flags: list[bool]
     snapshots: list[VideoSnapshotRow]
     video_ids: dict[str, str]  # tiktok_video_id -> video.id
+    city_rows: list[DailyCityInputRow]
 
 
 class DatabaseReader:
@@ -84,6 +85,7 @@ class DatabaseReader:
                 )
                 for row in cursor.fetchall()
             ]
+            city_rows = self._read_city_rows_for_campaign(cursor, str(campaign_id), str(song_id), end_day)
 
         return CampaignAnalysisInputs(
             campaign_id=str(campaign_id),
@@ -96,6 +98,7 @@ class DatabaseReader:
             weak_control_flags=weak_flags,
             snapshots=snapshots,
             video_ids=video_ids,
+            city_rows=city_rows,
         )
 
     def read_stored_campaign_summary(self, campaign_id: str, reference_day: date | None = None) -> dict[str, Any]:
@@ -136,6 +139,7 @@ class DatabaseReader:
                 sources.add(usage_source)
 
             waves = self._read_waves(cursor, campaign_id)
+            city_geolift = self._read_city_geolift(cursor, campaign_id)
             verdict_dict, lift_dict = self._read_latest_verdict_and_lift(
                 cursor, campaign_id, prefer_final=is_finished, lift_source=stream_source or "simulated"
             )
@@ -152,7 +156,7 @@ class DatabaseReader:
             )
 
         ordered_sources = sorted(sources) if sources else ["simulated"]
-        return {
+        summary: dict[str, Any] = {
             "campaign": {
                 "title": str(title),
                 "song": str(song_title),
@@ -168,6 +172,59 @@ class DatabaseReader:
             "influencers": {"joined": joined, "invited": invited, "videos": video_count},
             "sources": ordered_sources,
         }
+        if city_geolift:
+            summary["cityGeoLift"] = city_geolift
+        return summary
+
+    @staticmethod
+    def _read_city_rows_for_campaign(
+        cursor: psycopg.Cursor, campaign_id: str, song_id: str, end_day: date
+    ) -> list[DailyCityInputRow]:
+        cursor.execute(
+            "SELECT city, country, date, spotify_streams, tiktok_views_share, tiktok_views, source::text "
+            "FROM city_daily_metric WHERE campaign_id = %s AND date <= %s ORDER BY city ASC, date ASC",
+            (campaign_id, end_day),
+        )
+        return [
+            DailyCityInputRow(
+                song_key=song_id,
+                city=str(row[0]),
+                country=str(row[1]),
+                day=row[2],
+                spotify_streams=int(row[3]),
+                tiktok_views_share=float(row[4]),
+                tiktok_views=int(row[5]),
+                source=_as_source(str(row[6])),
+            )
+            for row in cursor.fetchall()
+        ]
+
+    @staticmethod
+    def _read_city_geolift(cursor: psycopg.Cursor, campaign_id: str) -> list[dict[str, Any]]:
+        cursor.execute(
+            "SELECT city, country, tiktok_views_share, total_tiktok_views, extra_streams_per_day, "
+            "low, high, lift_percent, is_converting, anomaly_days, method, source::text "
+            "FROM city_lift_estimate WHERE campaign_id = %s "
+            "ORDER BY is_converting DESC, extra_streams_per_day DESC",
+            (campaign_id,),
+        )
+        return [
+            {
+                "city": str(r[0]),
+                "country": str(r[1]),
+                "tiktokViewsShare": float(r[2]),
+                "totalTiktokViews": int(r[3]),
+                "extraStreamsPerDay": round(float(r[4])) if float(r[4]).is_integer() else float(r[4]),
+                "low": round(float(r[5])) if float(r[5]).is_integer() else float(r[5]),
+                "high": round(float(r[6])) if float(r[6]).is_integer() else float(r[6]),
+                "liftPercent": float(r[7]),
+                "isConverting": bool(r[8]),
+                "anomalyDays": int(r[9]),
+                "method": str(r[10]),
+                "source": str(r[11]),
+            }
+            for r in cursor.fetchall()
+        ]
 
     @staticmethod
     def _read_streams_for_song(cursor: psycopg.Cursor, song_id: str, end_day: date) -> list[DailyStreamRow]:

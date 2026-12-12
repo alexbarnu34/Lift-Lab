@@ -13,14 +13,16 @@ from datetime import date, datetime, timedelta
 
 from lift_lab.adapters.simulated import (
     PlantedLift,
+    SimulatedCityPanelSource,
     SimulatedSoundUsageSource,
     SimulatedStreamSource,
     SimulatedVideo,
     SimulatedVideoStatsSource,
+    daily_views_from_snapshots,
 )
 from lift_lab.analysis.lift import detect_weak_control
 from lift_lab.jobs.run_analysis import AnalysisResult, analyse_campaign
-from lift_lab.ports import DailySoundUsageRow, DailyStreamRow, VideoSnapshotRow
+from lift_lab.ports import DailyCityInputRow, DailySoundUsageRow, DailyStreamRow, VideoSnapshotRow
 
 SEED = 42
 DATA_START = date(2026, 10, 14)
@@ -115,6 +117,7 @@ class DemoDataset:
     invites: list[InviteRecord]
     videos: list[VideoRecord]
     snapshots: dict[str, list[VideoSnapshotRow]]  # by tiktok_video_id
+    city_rows: dict[str, list[DailyCityInputRow]]  # by campaign_id
 
     def song(self, song_id: str) -> SongRecord:
         return next(s for s in self.songs if s.id == song_id)
@@ -222,6 +225,17 @@ def build_demo_dataset() -> DemoDataset:
         )
         for v in videos
     }
+    daily_views_by_song = {
+        c.song_id: daily_views_from_snapshots(
+            [s for v in videos if v.campaign_id == c.id for s in snapshots[v.tiktok_video_id]]
+        )
+        for c in campaigns
+    }
+    city_source = SimulatedCityPanelSource(baselines, daily_views_by_song, seed=SEED)
+    city_rows = {
+        c.id: city_source.fetch_daily_city_panel(c.song_id, DATA_START, c.analysis_end)
+        for c in campaigns
+    }
     return DemoDataset(
         label_user_id=stable_id("label-user"),
         songs=songs,
@@ -234,6 +248,7 @@ def build_demo_dataset() -> DemoDataset:
         invites=invites,
         videos=videos,
         snapshots=snapshots,
+        city_rows=city_rows,
     )
 
 
@@ -335,10 +350,12 @@ def analyse_demo_campaign(
         if s.captured_at <= end_dt
     ]
     controls = dataset.campaign_controls(campaign.id)
+    city_panel = [r for r in dataset.city_rows.get(campaign.id, []) if r.day <= end_day]
     return analyse_campaign(
         until_cutoff(dataset.stream_rows[campaign.song_id]),
         [until_cutoff(dataset.stream_rows[c.song_id]) for c in controls],
         snapshots,
         campaign.start,
         weak_control_flags=[c.is_weak for c in controls],
+        city_rows=city_panel,
     )

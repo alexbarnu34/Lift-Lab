@@ -49,6 +49,13 @@ doc/              this folder
 5. **Decision:** social size (waves vs the song's own normal) × converting (range above zero) → one of four situations.
 6. **Correctness:** `test_lift_recovery.py` plants a known lift in simulated streams and checks it falls inside the range.
 
+### 4b. Daily City Geo-Lift ML Method (MVP-16, additive)
+1. **Daily `City × Day` Panel:** 10 cities (Romanian hubs + EU diaspora) observed daily before and during the campaign (`tiktok_views_share`, `tiktok_views`, `spotify_streams`).
+2. **Local Daily Anomalies:** per-city rolling median + MAD on daily city TikTok views flags local viral days (`is_anomaly`).
+3. **Stage-1 Counterfactual ML (`GradientBoostingRegressor`):** trained strictly on pre-campaign `City × Day` rows using weekday harmonics, city baseline log-distribution, and control-song market movement to predict daily counterfactual city streams without TikTok exposure, orthogonalized by pre-campaign city residuals.
+4. **Stage-2 Heterogeneous Uplift ML (`GradientBoostingRegressor` CATE):** models daily relative excess streams from 0..2-day lagged local TikTok view intensity, anchored at zero lift when exposure is zero.
+5. **Per-City Range:** 500-resample finite-sample bootstrap per city produces `extraStreamsPerDay`, `low`, `high`, `liftPercent`, and `isConverting`.
+
 ## 5. Main Sequence (measure a campaign)
 ```
 Marketer -> Next.js: pick song + period

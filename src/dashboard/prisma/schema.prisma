@@ -127,9 +127,11 @@ model Campaign {
   videos        Video[]
   controlSongs  ControlSong[]
   waves         Wave[]
-  liftEstimates LiftEstimate[]
-  verdicts      Verdict[]
-  chatThreads   ChatThread[]
+  liftEstimates     LiftEstimate[]
+  verdicts          Verdict[]
+  chatThreads       ChatThread[]
+  cityDailyMetrics  CityDailyMetric[]
+  cityLiftEstimates CityLiftEstimate[]
 
   @@map("campaign")
 }
@@ -339,4 +341,49 @@ model ChatMessage {
   createdAt        DateTime   @default(now()) @map("created_at")
 
   @@map("chat_message")
+}
+
+// ---------- city geo-lift ML (daily City x Day panel, MVP-16) ----------
+
+/// Daily city-level Spotify streams paired with daily TikTok location share & views, plus ML counterfactual.
+model CityDailyMetric {
+  campaignId            String     @map("campaign_id")
+  campaign              Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  city                  String
+  country               String
+  date                  DateTime   @db.Date
+  tiktokViewsShare      Float      @map("tiktok_views_share")
+  tiktokViews           Int        @map("tiktok_views")
+  spotifyStreams        Int        @map("spotify_streams")
+  counterfactualStreams Float      @map("counterfactual_streams")
+  predictedExtraStreams Float      @map("predicted_extra_streams")
+  isAnomaly             Boolean    @default(false) @map("is_anomaly")
+  source                DataSource
+
+  @@id([campaignId, city, date])
+  @@index([campaignId, date])
+  @@map("city_daily_metric")
+}
+
+/// Per-city ML Geo-Lift summary over the campaign window (Gradient Boosting Double-ML + bootstrap range).
+model CityLiftEstimate {
+  id                 String     @id @default(cuid())
+  campaignId         String     @map("campaign_id")
+  campaign           Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  city               String
+  country            String
+  tiktokViewsShare   Float      @map("tiktok_views_share")
+  totalTiktokViews   Int        @map("total_tiktok_views")
+  extraStreamsPerDay Float      @map("extra_streams_per_day")
+  low                Float
+  high               Float
+  liftPercent        Float      @map("lift_percent")
+  isConverting       Boolean    @map("is_converting")
+  anomalyDays        Int        @default(0) @map("anomaly_days")
+  method             String
+  source             DataSource
+  computedAt         DateTime   @default(now()) @map("computed_at")
+
+  @@unique([campaignId, city])
+  @@map("city_lift_estimate")
 }

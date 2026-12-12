@@ -12,13 +12,14 @@ import pandas as pd
 import psycopg
 
 from lift_lab.analysis.anomalies import WaveResult, detect_anomalies, group_into_waves
+from lift_lab.analysis.geolift import GeoLiftAnalysisResult, estimate_city_geolift
 from lift_lab.analysis.lift import LiftResult, estimate_lift, filter_strong_controls
 from lift_lab.analysis.series import InsufficientDataError, to_series
 from lift_lab.analysis.timing import TimingResult, check_timing
 from lift_lab.analysis.verdict import VerdictResult, build_verdict
 from lift_lab.db.reader import DatabaseReader
 from lift_lab.db.writer import DatabaseWriter, connect
-from lift_lab.ports import DailyStreamRow, VideoSnapshotRow
+from lift_lab.ports import DailyCityInputRow, DailyStreamRow, VideoSnapshotRow
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,7 @@ class AnalysisResult:
     timings: dict[date, TimingResult]  # wave day -> result; a wave with too little data has no entry
     total_views: int
     verdict: VerdictResult
+    geolift: GeoLiftAnalysisResult | None = None
 
 
 def analyse_campaign(
@@ -36,6 +38,7 @@ def analyse_campaign(
     snapshots: list[VideoSnapshotRow],
     campaign_start: date,
     weak_control_flags: list[bool] | None = None,
+    city_rows: list[DailyCityInputRow] | None = None,
 ) -> AnalysisResult:
     """Pure function (no database): used by seed_demo --dry-run and by run_analysis."""
     song = to_series(campaign_streams)
@@ -49,7 +52,12 @@ def analyse_campaign(
     waves = group_into_waves(detect_anomalies(snapshots))
     views = sum_latest_views(snapshots)
     timings = _check_waves(song, waves, active_controls)
-    return AnalysisResult(lift, waves, timings, views, build_verdict(views, lift))
+    geolift = (
+        estimate_city_geolift(city_rows, campaign_start, control_streams=active_controls)
+        if city_rows
+        else None
+    )
+    return AnalysisResult(lift, waves, timings, views, build_verdict(views, lift), geolift=geolift)
 
 
 def sum_latest_views(snapshots: list[VideoSnapshotRow]) -> int:
@@ -113,6 +121,19 @@ def save_lift_and_verdict(
     )
 
 
+def save_geolift(
+    writer: DatabaseWriter,
+    campaign_id: str,
+    geolift: GeoLiftAnalysisResult | None,
+    computed_at: datetime | None = None,
+) -> None:
+    if geolift is None:
+        return
+    writer.clear_city_geolift(campaign_id)
+    writer.insert_city_daily_metrics(campaign_id, geolift.daily_rows)
+    writer.insert_city_lift_estimates(campaign_id, geolift.cities, computed_at=computed_at)
+
+
 def save_analysis(
     writer: DatabaseWriter,
     campaign_id: str,
@@ -121,9 +142,10 @@ def save_analysis(
     kind: str,
     computed_at: datetime | None = None,
 ) -> None:
-    """Write waves, anomalies, timing checks, lift estimate and verdict. video_ids: tiktok id -> video row id."""
+    """Write waves, anomalies, timing checks, lift estimate, verdict, and city geo-lift ML."""
     save_waves(writer, campaign_id, video_ids, result)
     save_lift_and_verdict(writer, campaign_id, result, kind, computed_at=computed_at)
+    save_geolift(writer, campaign_id, result.geolift, computed_at=computed_at)
 
 
 def run_campaign_analysis_in_db(
@@ -141,6 +163,7 @@ def run_campaign_analysis_in_db(
         inputs.snapshots,
         inputs.start,
         weak_control_flags=inputs.weak_control_flags,
+        city_rows=inputs.city_rows,
     )
     writer.clear_campaign_analysis(campaign_id, kind=kind)
     save_analysis(writer, campaign_id, inputs.video_ids, result, kind)

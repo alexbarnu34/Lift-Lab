@@ -18,6 +18,8 @@ Lift Lab tells a label marketer how much of the money spent on a TikTok campaign
 
 **Measurement (unchanged):** campaign song vs 3–5 control songs, difference-in-differences on log daily streams + bootstrap range; per-video anomalies grouped into song-level waves; timing check per wave (3 days after vs 3 before).
 
+**City Geo-Lift ML (MVP-16, additive daily panel):** alongside the national campaign lift, a two-stage `scikit-learn` Gradient Boosting model (`analysis/geolift.py`, method `gbr_double_ml_city_panel`) runs on a daily `City × Day` panel (daily TikTok city view shares & counts paired with daily city Spotify streams across Romanian cities and EU diaspora hubs). It predicts daily counterfactual city streams, detects local daily city anomalies, and ranks cities by daily conversion (`extraStreamsPerDay`, 95% bootstrap `[low, high]`, `liftPercent`, `isConverting`). Demo data is simulated (`source = simulated`); in production, daily city streams come from Spotify for Artists / distributor trend feeds and city shares from TikTok Location Analytics.
+
 **Demo data (MVP-14):** the demo reads a database seeded with **simulated data** generated through the ports (known planted lift, fixed random seed, `source = simulated`, labelled in the UI). Real fetchers are built behind the same ports; one real call live is optional.
 
 Out of the MVP: AI generation, creator library page, per-creator playlists, payments, other markets, live releases screen, posting clips for creators.
@@ -51,6 +53,10 @@ src/backend/lift_lab/adapters/        simulated (demo seed), chart source, chart
 src/backend/lift_lab/analysis/        anomalies.py (videos -> waves), lift.py, timing.py, verdict.py, series.py
 src/backend/lift_lab/db/              writer.py (plain SQL INSERTs into the Prisma tables; never creates or alters tables)
 src/backend/lift_lab/jobs/            seed_demo.py, run_analysis.py, export_summary.py, demo_dataset.py (entry points: the only place adapters are chosen)
+src/backend/lift_lab/tests/  (see src/backend/tests/)
+src/backend/lift_lab/analysis/geolift.py      City x Day Gradient Boosting Double-ML counterfactual & daily city lift
+src/dashboard/lib/geolift.ts                  Job 2: loads stored CityLiftEstimate + CityDailyMetric rows
+src/dashboard/app/api/campaigns/[id]/geolift  Job 2: GET endpoint returning daily & summary Geo-Lift ML view
 src/backend/tests/           test_lift_recovery.py
 ```
 Work split and owners: https://claude.ai/artifact/4rnZDfCSa25AnaXwmsWFkR
@@ -76,6 +82,8 @@ Work split and owners: https://claude.ai/artifact/4rnZDfCSa25AnaXwmsWFkR
 - **LiftEstimate:** campaignId, extraStreamsPerDay, low, high, method, computedAt
 - **Verdict:** campaignId, liftEstimateId, kind (intermediate | final), situation (boost | stop_change | scale | cut), socialSize (box 1), reason (box 3), computedAt
 - **ChatThread:** campaignId, title, createdAt  ·  **ChatMessage:** threadId, role, content, quotedVerdictBox?, createdAt
+- **CityDailyMetric:** campaignId, city, country, date, tiktokViewsShare, tiktokViews, spotifyStreams, counterfactualStreams, predictedExtraStreams, isAnomaly, source
+- **CityLiftEstimate:** id, campaignId, city, country, tiktokViewsShare, totalTiktokViews, extraStreamsPerDay, low, high, liftPercent, isConverting, anomalyDays, method, source, computedAt
 - `source` everywhere: kworb | chartex | tiktok | simulated
 
 ## Conventions (Clean Code)

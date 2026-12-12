@@ -19,6 +19,7 @@ from lift_lab.jobs.demo_dataset import (
 from lift_lab.jobs.run_analysis import (
     AnalysisResult,
     save_analysis,
+    save_geolift,
     save_lift_and_verdict,
     save_waves,
 )
@@ -102,6 +103,7 @@ def write_dataset(
                 save_lift_and_verdict(writer, campaign.id, midpoint_results[campaign.id], "intermediate", mid_dt)
             end_dt = datetime.combine(campaign.end, datetime.min.time())
             save_lift_and_verdict(writer, campaign.id, results[campaign.id], "final", end_dt)
+            save_geolift(writer, campaign.id, results[campaign.id].geolift, computed_at=end_dt)
         else:
             now_dt = datetime.combine(DATA_END, datetime.min.time())
             save_analysis(writer, campaign.id, video_ids, results[campaign.id], "intermediate", computed_at=now_dt)
@@ -118,12 +120,16 @@ def format_summary(dataset: DemoDataset, results: dict[str, AnalysisResult]) -> 
         result = results[campaign.id]
         lift = result.lift
         weak_count = sum(1 for c in dataset.campaign_controls(campaign.id) if c.is_weak)
+        geolift_note = ""
+        if result.geolift is not None:
+            top_cities = [f"{c.city} (+{c.extra_streams_per_day:.0f}/d, +{c.lift_percent:.0f}%)" for c in result.geolift.cities[:3] if c.is_converting]
+            geolift_note = f" | geo-lift ML ({result.geolift.total_panel_observations} city-days): {', '.join(top_cities)}"
         lines.append(
             f"- {campaign.title} [{campaign.id}]: estimated "
             f"{lift.extra_streams_per_day:.0f} extra streams/day (range {lift.low:.0f} to {lift.high:.0f}, "
             f"no_clear_effect={lift.no_clear_effect}) | views: {result.total_views:,} | "
             f"waves: {len(result.waves)} timings: {sorted(result.timings.values())} | "
-            f"weak_controls: {weak_count} | situation: {result.verdict.situation}"
+            f"weak_controls: {weak_count} | situation: {result.verdict.situation}{geolift_note}"
         )
     return "\n".join(lines)
 

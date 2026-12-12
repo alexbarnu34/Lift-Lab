@@ -1,5 +1,6 @@
 import type {
   CampaignDashboard,
+  CampaignGeoLiftView,
   CampaignListItem,
   ChatRequest,
   ChatResponse,
@@ -27,6 +28,8 @@ export const getCampaigns = () => requestJson<CampaignListItem[]>("/api/campaign
 export const getDashboard = (id: string) => requestJson<CampaignDashboard>(`/api/campaigns/${id}/dashboard`);
 export const getVerdict = (id: string, kind: VerdictKind) =>
   requestJson<VerdictView>(`/api/campaigns/${id}/verdict?kind=${kind}`);
+export const getGeoLift = (id: string) =>
+  requestJson<CampaignGeoLiftView>(`/api/campaigns/${id}/geolift`);
 export const createCampaign = (body: CreateCampaignRequest) =>
   postJson<CreateCampaignResponse>("/api/campaigns", body);
 export const sendChat = (body: ChatRequest) => postJson<ChatResponse>("/api/chat", body);
