@@ -1,9 +1,9 @@
 {
   "campaign": {
-    "title": "Demo campaign A (finished)",
-    "song": "Demo Song A (simulated)",
-    "artist": "Demo Artist",
-    "start": "2026-10-21",
+    "title": "Noapte Alba - Autumn Push (finished)",
+    "song": "Noapte Alba (simulated)",
+    "artist": "Demo Artist RO",
+    "start": "2026-11-01",
     "durationDays": 21,
     "timeElapsedRatio": 1.0
   },
@@ -19,27 +19,27 @@
     },
     {
       "metric": "campaign_views",
-      "goal": 500000.0,
+      "goal": 250000.0,
       "current": {
-        "value": 283510,
+        "value": 300537,
         "source": "simulated"
       },
-      "status": "in_progress"
+      "status": "completed"
     },
     {
       "metric": "sound_creates",
-      "goal": 2000.0,
+      "goal": 1500.0,
       "current": {
-        "value": 1454,
+        "value": 1481,
         "source": "simulated"
       },
       "status": "in_progress"
     },
     {
       "metric": "extra_streams",
-      "goal": 50000.0,
+      "goal": 40000.0,
       "current": {
-        "value": 44316,
+        "value": 39690,
         "source": "simulated"
       },
       "status": "in_progress"
@@ -47,36 +47,36 @@
   ],
   "waves": [
     {
-      "date": "2026-10-27",
+      "date": "2026-11-06",
       "size": 3.0,
       "timing": "followed"
     },
     {
-      "date": "2026-11-05",
+      "date": "2026-11-14",
       "size": 1.0,
-      "timing": "came_first"
+      "timing": "followed"
     }
   ],
   "lift": {
-    "extraStreamsPerDay": 2110.2874895614486,
-    "low": 1831.522224272361,
-    "high": 2404.781194110714,
+    "extraStreamsPerDay": 1890,
+    "low": 1139,
+    "high": 2706,
     "noClearEffect": false,
     "source": "simulated"
   },
   "verdict": {
     "kind": "final",
-    "computedAt": "2026-11-19T00:00:00",
-    "socialSize": "The campaign videos have 283,510 views in total: a big social reach.",
+    "computedAt": "2026-11-22T00:00:00",
+    "socialSize": "The campaign videos have 300,537 views in total: a big social reach.",
     "conversion": {
-      "extraStreamsPerDay": 2110.2874895614486,
-      "low": 1831.522224272361,
-      "high": 2404.781194110714,
+      "extraStreamsPerDay": 1890,
+      "low": 1139,
+      "high": 2706,
       "noClearEffect": false,
       "source": "simulated"
     },
     "situation": "scale",
-    "recommendation": "The videos reached many people and streams rose beyond doubt: put more budget into this."
+    "recommendation": "The videos reached many people and streams rose beyond doubt: put more budget into scaling this."
   },
   "influencers": {
     "joined": 2,
