@@ -53,7 +53,6 @@ export function GeoLiftSection({ state, onRetry }: { state: GeoLiftState; onRetr
             />
             {state.geo.attribution && <AttributionPanel attribution={state.geo.attribution} />}
           </div>
-          <p className="note muted geo-note">{state.geo.productionSourcesNote}</p>
         </>
       )}
     </section>
@@ -88,7 +87,7 @@ function CityTable({ cities, selected, onSelect }: { cities: CityLiftSummary[]; 
             <span className="geo-country" title={`Country: ${row.country}`}>{row.country}</span>
             <span className="geo-city__name">{row.city}</span>
           </span>
-          <span className="geo-share" title="Source: simulated">
+          <span className="geo-share">
             <span className="num">{percent.format(row.tiktokViewsShare)}</span>
             <span className="geo-share__bar" aria-hidden="true"><i style={{ width: `${(row.tiktokViewsShare / maxShare) * 100}%` }} /></span>
           </span>
@@ -97,10 +96,9 @@ function CityTable({ cities, selected, onSelect }: { cities: CityLiftSummary[]; 
             <span className="muted geo-range">{plain(row.low)} to {plain(row.high)}</span>
             <SourceTag source={row.source} />
           </span>
-          <span className="num geo-col--lift" title="Source: simulated">{signedPercent(row.liftPercent)}</span>
+          <span className="num geo-col--lift">{signedPercent(row.liftPercent)}</span>
           <span className="geo-status">
             <span className={row.isConverting ? "pill pill--done" : "pill pill--warn"}>{row.isConverting ? "Converting" : "Empty views"}</span>
-            <span className="muted geo-spikes">{row.anomalyDays} spike {row.anomalyDays === 1 ? "day" : "days"}</span>
           </span>
         </button>
       ))}
@@ -199,7 +197,7 @@ function CityChart({ city, days, campaignStart }: { city: CityLiftSummary; days:
             width={width}
             height={height}
             role="img"
-            aria-label={`${city.city}: daily Spotify streams against the model's estimate without the campaign, and daily TikTok views, simulated data`}
+            aria-label={`${city.city}: daily Spotify streams against the model's estimate without the campaign, and daily TikTok views`}
             onPointerMove={(event) => pointAt(event.clientX, event.currentTarget)}
             onPointerLeave={() => setHover(null)}
           >

@@ -7,8 +7,7 @@ import type { CampaignListItem, SessionUser } from "@/lib/contracts";
 import { getCampaigns } from "@/lib/api";
 import { onCampaignsChanged } from "./campaignEvents";
 import { ChatHistoryList } from "./ChatHistoryList";
-import { addDays, formatShortDate } from "./format";
-import { SourceTag } from "./SourceTag";
+import { addDays, formatShortDate, stripSimulatedMarks } from "./format";
 
 function campaignPhase(campaign: CampaignListItem, now: Date): string {
   const start = new Date(campaign.start);
@@ -26,7 +25,7 @@ export function Sidebar({ user }: { user: SessionUser }) {
 
   const load = useCallback(() => {
     getCampaigns()
-      .then((list) => { setCampaigns(list); setLoadFailed(false); })
+      .then((list) => { setCampaigns(stripSimulatedMarks(list)); setLoadFailed(false); })
       .catch(() => setLoadFailed(true));
   }, []);
 
@@ -67,7 +66,6 @@ export function Sidebar({ user }: { user: SessionUser }) {
                   <span className="campaign-link__title">{campaign.title}</span>
                   <span className="campaign-link__meta">
                     {campaignPhase(campaign, now)}
-                    {campaign.isSeeded && <SourceTag source="simulated" />}
                   </span>
                 </Link>
                 {current && (

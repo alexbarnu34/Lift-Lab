@@ -69,7 +69,7 @@ export function TargetCard({ target }: { target: TargetCardView }) {
       </div>
       <div className="stack stack--tight">
         <h3 className="target__label">{text.label}<SourceTag source={target.current.source} /></h3>
-        <p className="target__value" title={`Source: ${target.current.source}`}>
+        <p className="target__value" title={target.current.source === "simulated" ? undefined : `Source: ${target.current.source}`}>
           <span aria-hidden="true">{counted === null ? "No data" : formatInteger(counted)}</span>
           <span className="visually-hidden">{value === null ? "No data" : formatInteger(value)}</span>
         </p>

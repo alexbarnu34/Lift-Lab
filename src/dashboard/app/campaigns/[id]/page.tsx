@@ -6,6 +6,7 @@ import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contract
 import { getDashboard, getVerdict } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
 import { CampaignTabs } from "@/components/CampaignTabs";
+import { stripSimulatedMarks } from "@/components/format";
 import { useGeoLift } from "@/components/useGeoLift";
 import { InfluencerList } from "@/components/InfluencerList";
 import { TargetCard } from "@/components/TargetCard";
@@ -83,7 +84,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     setDashboard(null);
     setLoadError(false);
     setVerdict({ kind: "none" });
-    getDashboard(id).then(setDashboard).catch(() => setLoadError(true));
+    getDashboard(id).then((found) => setDashboard(stripSimulatedMarks(found))).catch(() => setLoadError(true));
   }, [id]);
 
   function loadVerdict(kind: VerdictKind) {
@@ -91,7 +92,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     scrollToVerdict.current = kind === "intermediate";
     setVerdict({ kind: "loading" });
     getVerdict(id, kind)
-      .then((found) => setVerdict({ kind: "shown", verdict: found }))
+      .then((found) => setVerdict({ kind: "shown", verdict: stripSimulatedMarks(found) }))
       .catch((error) =>
         setVerdict({
           kind: "error",
@@ -167,12 +168,6 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
             </header>
             <CampaignTabs campaignId={id} current="overview" />
 
-            {campaign.isSeeded && (
-              <p className="banner banner--simulated">
-                This campaign runs on simulated demo data. Every number shows where it comes from.
-              </p>
-            )}
-
             <section className="section" aria-labelledby="influencers-heading">
               <div className="section__head">
                 <h2 id="influencers-heading">Influencers</h2>
@@ -232,7 +227,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
         <div id="campaign-chat" className="chat-slot" hidden={!chatOpen}>
           <ChatPanel
             key={`${id}:${chatThread.key}`} campaignId={id} campaignTitle={campaign?.title ?? "This campaign"}
-            isSimulated={campaign?.isSeeded ?? false} threadId={chatThread.id} onThreadSaved={rememberChat} onNewChat={startNewChat}
+            threadId={chatThread.id} onThreadSaved={rememberChat} onNewChat={startNewChat}
             quotedVerdictBox={quoted} onClearQuote={() => setQuoted(undefined)} onClose={() => setChatOpen(false)}
           />
         </div>

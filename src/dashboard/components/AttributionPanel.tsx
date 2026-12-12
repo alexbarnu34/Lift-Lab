@@ -62,12 +62,12 @@ export function AttributionPanel({ attribution }: { attribution: CampaignAttribu
       <dl className="attr-stats">
         <div>
           <dt>Explained by their views</dt>
-          <dd><span className="num" title="Source: simulated">{percent(attribution.cityLiftExplained)}</span></dd>
+          <dd><span className="num">{percent(attribution.cityLiftExplained)}</span></dd>
           <p className="muted">of the day-to-day rises in city streams follow where and when their views came</p>
         </div>
         <div>
           <dt>Confidence in the leader</dt>
-          <dd><span className="num" title="Source: simulated">{confidencePercent(front.leadProbability)}</span></dd>
+          <dd><span className="num">{confidencePercent(front.leadProbability)}</span></dd>
           <p className="muted">of resamples put {front.name} first</p>
         </div>
         <div>
@@ -116,7 +116,7 @@ function InfluencerRow({ person, isLeader }: { person: InfluencerAttribution; is
           <span className={`${conversion.className} pill--small`}>{conversion.label}</span>
         </span>
         <span className="attr-row__share">
-          <span className="num attr-row__big" title="Source: simulated">{percent(person.liftShare)}</span>
+          <span className="num attr-row__big">{percent(person.liftShare)}</span>
           <span className="attr-range" aria-hidden="true">
             <i className="attr-range__band" style={{ left: percent(person.low), width: percent(person.high - person.low) }} />
             <i className="attr-range__dot" style={{ left: percent(person.liftShare) }} />

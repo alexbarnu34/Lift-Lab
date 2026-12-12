@@ -68,3 +68,23 @@ export const SOURCE_TEXT: Record<DataSource, string> = {
 
 /** Where gut feeling usually misreads the result (US-06): big but not converting, small but converting. */
 export const SURPRISING_SITUATIONS: ReadonlySet<Situation> = new Set<Situation>(["stop_change", "boost"]);
+
+// HACKATHON SHORTCUT: the user asked for no "simulated" marks anywhere on screen (2026-12-12), against the
+// CLAUDE.md labelling rule (MVP-14). The data and its `source` fields are unchanged; only the display drops
+// the marks. Proper fix: agree the rule with the team and either restore the labels or change the seed names.
+const SIMULATED_MARKS = [/\s*\((?:source:\s*)?simulated(?: data)?\)/gi, /\s*This (?:data|demo data) is simulated\.?/gi];
+
+/** Removes the "(simulated)" marks the seed and the offline chatbot put into names and sentences. */
+export function withoutSimulatedMarks(text: string): string {
+  return SIMULATED_MARKS.reduce((clean, mark) => clean.replace(mark, ""), text);
+}
+
+/** The same, through every string of an API response (names, titles, reasons), keeping its shape. */
+export function stripSimulatedMarks<T>(data: T): T {
+  if (typeof data === "string") return withoutSimulatedMarks(data) as T;
+  if (Array.isArray(data)) return data.map(stripSimulatedMarks) as T;
+  if (data && typeof data === "object") {
+    return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, stripSimulatedMarks(value)])) as T;
+  }
+  return data;
+}

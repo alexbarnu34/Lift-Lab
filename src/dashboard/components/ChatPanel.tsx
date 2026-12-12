@@ -4,13 +4,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ChatThreadView } from "@/lib/contracts";
 import { getChatThread, sendChat } from "@/lib/api";
 import { announceChatsChanged } from "./campaignEvents";
+import { withoutSimulatedMarks } from "./format";
 import { CloseIcon, SendIcon } from "./icons";
 
 interface ChatPanelProps {
   campaignId: string;
   campaignTitle: string;
-  /** The campaign runs on seeded demo data (MVP-14). */
-  isSimulated: boolean;
   /** A saved chat to reopen; none starts a new one. */
   threadId?: string;
   onThreadSaved: (threadId: string) => void;
@@ -22,7 +21,7 @@ interface ChatPanelProps {
 
 type ChatLine =
   | { id: number; role: "user"; text: string; quote?: string }
-  | { id: number; role: "assistant"; text: string; usedSimulatedData: boolean }
+  | { id: number; role: "assistant"; text: string }
   | { id: number; role: "error"; text: string; retry: { message: string; quote?: string; questionId: number } };
 
 // Recognition over recall: the questions a marketer asks first, one tap away.
@@ -63,15 +62,14 @@ function TypedText({ text, onDone }: { text: string; onDone: () => void }) {
   return <>{text.slice(0, shown)}</>;
 }
 
-// Saved answers come back without the per-answer flag; the label then comes from the campaign (isSimulated).
 function linesFromThread(thread: ChatThreadView, firstId: number): ChatLine[] {
   return thread.messages.map((message, index) => message.role === "user"
     ? { id: firstId + index, role: "user", text: message.content, quote: message.quotedVerdictBox ?? undefined }
-    : { id: firstId + index, role: "assistant", text: message.content, usedSimulatedData: false });
+    : { id: firstId + index, role: "assistant", text: withoutSimulatedMarks(message.content) });
 }
 
 export function ChatPanel({
-  campaignId, campaignTitle, isSimulated, threadId: savedThreadId, onThreadSaved, onNewChat, quotedVerdictBox, onClearQuote, onClose,
+  campaignId, campaignTitle, threadId: savedThreadId, onThreadSaved, onNewChat, quotedVerdictBox, onClearQuote, onClose,
 }: ChatPanelProps) {
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [threadId, setThreadId] = useState<string | undefined>(savedThreadId);
@@ -122,8 +120,8 @@ export function ChatPanel({
       onThreadSaved(response.threadId);
       announceChatsChanged();
       setTypingId(id);
-      setLines((previous) => [...previous, { id, role: "assistant", text: response.answer, usedSimulatedData: response.usedSimulatedData }]);
-      setAnnouncement(response.answer);
+      setLines((previous) => [...previous, { id, role: "assistant", text: withoutSimulatedMarks(response.answer) }]);
+      setAnnouncement(withoutSimulatedMarks(response.answer));
     } catch {
       setLines((previous) => [...previous, {
         id: nextId.current++, role: "error",
@@ -198,7 +196,6 @@ export function ChatPanel({
                     <p className="msg__bubble" aria-hidden={typingId === line.id ? true : undefined}>
                       {typingId === line.id ? <TypedText text={line.text} onDone={() => setTypingId(null)} /> : line.text}
                     </p>
-                    {(line.usedSimulatedData || isSimulated) && <p className="msg__meta">Based on simulated demo data</p>}
                   </li>
                 );
               }

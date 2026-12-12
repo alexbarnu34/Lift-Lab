@@ -97,7 +97,7 @@ export default function LoginPage() {
           <p className={status && !sending ? "form__status form__status--error" : "form__status"} role="status">{status}</p>
         </form>
         <p className="muted note">
-          Demo account: <span className="mono">{DEMO_EMAIL}</span>. The demo runs on simulated data.
+          Demo account: <span className="mono">{DEMO_EMAIL}</span>.
         </p>
       </div>
     </main>

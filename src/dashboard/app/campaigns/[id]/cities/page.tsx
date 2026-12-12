@@ -6,6 +6,7 @@ import type { CampaignDashboard } from "@/lib/contracts";
 import { getDashboard } from "@/lib/api";
 import { CampaignTabs } from "@/components/CampaignTabs";
 import { GeoLiftSection } from "@/components/GeoLiftSection";
+import { stripSimulatedMarks } from "@/components/format";
 import { useGeoLift } from "@/components/useGeoLift";
 
 /** City Geo-Lift and creator attribution (MVP-16, MVP-17) on their own page, so the overview stays short. */
@@ -18,7 +19,7 @@ export default function CampaignCitiesPage({ params }: { params: Promise<{ id: s
   useEffect(() => {
     setDashboard(null);
     setLoadError(false);
-    getDashboard(id).then(setDashboard).catch(() => setLoadError(true));
+    getDashboard(id).then((found) => setDashboard(stripSimulatedMarks(found))).catch(() => setLoadError(true));
   }, [id]);
 
   if (loadError) {
@@ -51,12 +52,6 @@ export default function CampaignCitiesPage({ params }: { params: Promise<{ id: s
             </div>
           </header>
           <CampaignTabs campaignId={id} current="cities" />
-
-          {campaign?.isSeeded && (
-            <p className="banner banner--simulated">
-              This campaign runs on simulated demo data. Every number shows where it comes from.
-            </p>
-          )}
 
           {geoLift.state.kind === "hidden" ? (
             <div className="empty">
