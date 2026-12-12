@@ -1,8 +1,8 @@
 /*
  * Lift Lab design system (Job 1). One system for every screen.
- * Black and white only (user, 2026-12-12): obsidian #06090d ground, mist #eef0f6 text, white #ffffff for
- *   actions, marks, icons and completed states (with obsidian text on them). Cards and surfaces are lighter
- *   steps of obsidian; emphasis comes from weight and white fills, never from a hue.
+ * Brand colours (user, 2026-12-12): cream #ece6dc (main, the ground), ink #050505 (text, completed states),
+ *   orchid pink #e65bc4 (actions, logo, icons, progress). Pink is a fill, not text: on cream it is only 2.5:1,
+ *   so buttons carry ink text on pink and pink words use a deeper step (#9e2582, 5.6:1).
  * From the design skill (tasteskill 2.5): type "funnel", radius "soft", buttons "solid", mark "ring".
  * Spacing scale 4..128. Motion: hover 150ms in / 120ms out, press 90ms, transitions (interruptible) on
  * transform and opacity, nothing moves on scroll.
@@ -10,32 +10,33 @@
 
 /* ---------- tokens ---------- */
 :root {
-  color-scheme: dark;
-  --brand-obsidian: #06090d;
-  --brand-mist: #eef0f6;
-  --brand-white: #ffffff;
+  color-scheme: light;
+  --brand-cream: #ece6dc;
+  --brand-ink: #050505;
+  --brand-pink: #e65bc4;
+  --brand-pink-text: #9e2582;
 
   /* The old role names stay so every rule keeps its meaning: soft fill, flag colour, data colour. */
-  --brand-sand: color-mix(in srgb, var(--p-ink) 16%, var(--card));
-  --brand-terracotta: var(--p-ink);
-  --brand-cobalt: var(--p-ink);
+  --brand-sand: color-mix(in srgb, var(--brand-pink) 22%, var(--card));
+  --brand-terracotta: var(--brand-pink-text);
+  --brand-cobalt: var(--brand-ink);
 
-  --p-bg: var(--brand-obsidian);
-  --p-surface: #161d27;
-  --p-ink: var(--brand-mist);
-  --p-muted: #a3abba;     /* 8:1 on the ground, 6.5:1 on the surface */
-  --p-action: var(--brand-white);
-  --p-action-ink: var(--brand-obsidian);
-  --p-accent: var(--brand-white);
-  --p-inv-bg: var(--brand-white);
-  --p-inv-ink: var(--brand-obsidian);
-  --p-danger: #ff7a6b;
-  --shadow: rgba(0, 0, 0, .55);
+  --p-bg: var(--brand-cream);
+  --p-surface: #e1d9cc;   /* a darker step of cream */
+  --p-ink: var(--brand-ink);
+  --p-muted: #4b4740;     /* 7:1 on the ground, 6:1 on the surface */
+  --p-action: var(--brand-pink);
+  --p-action-ink: var(--brand-ink);
+  --p-accent: var(--brand-pink);
+  --p-inv-bg: var(--brand-ink);
+  --p-inv-ink: var(--brand-cream);
+  --p-danger: #a3261b;
+  --shadow: rgba(5, 5, 5, .14);
 
-  --line: color-mix(in srgb, var(--p-ink) 12%, transparent);
-  --line-strong: color-mix(in srgb, var(--p-ink) 26%, transparent);
-  --tint: color-mix(in srgb, var(--p-ink) 7%, var(--card));
-  --card: #0e131a;
+  --line: color-mix(in srgb, var(--p-ink) 14%, transparent);
+  --line-strong: color-mix(in srgb, var(--p-ink) 28%, transparent);
+  --tint: color-mix(in srgb, var(--p-ink) 5%, var(--card));
+  --card: #f7f3ed;
 
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
   --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px; --s-10: 128px;
@@ -96,7 +97,7 @@ img, svg { display: block; }
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-:focus-visible { outline: 2px solid var(--p-action); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--p-ink); outline-offset: 2px; }
 
 /* ---------- mark (logo) ---------- */
 .brand {
@@ -179,7 +180,7 @@ img, svg { display: block; }
 .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .pill--quiet { color: var(--p-muted); border-style: dashed; }
 .pill--progress { background: var(--brand-sand); border-color: transparent; color: var(--p-ink); }
-.pill--done { background: var(--brand-white); border-color: var(--brand-white); color: var(--p-action-ink); }
+.pill--done { background: var(--p-inv-bg); border-color: var(--p-inv-bg); color: var(--p-inv-ink); }
 .pill--plain::before { display: none; }
 
 /* Every number carries its source; simulated data is labelled where it is shown (MVP-14). */
@@ -323,8 +324,8 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .target__visual svg { width: 72px; height: 72px; }
 .target__icon { position: absolute; inset: 0; display: grid; place-items: center; }
 .target__icon svg { width: 34px; height: 34px; }
-.glyph-base { fill: var(--brand-white); }
-.glyph-ink { fill: var(--brand-white); }
+.glyph-base { fill: var(--brand-pink); }
+.glyph-ink { fill: var(--brand-pink); }
 .target__label { font-family: var(--font-text), system-ui, sans-serif; font-size: var(--t-small); font-weight: 500; letter-spacing: 0; color: var(--p-muted); }
 .target__value {
   font-family: var(--font-display), system-ui, sans-serif; font-size: var(--t-stat); letter-spacing: -0.03em;
@@ -334,12 +335,12 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .target__to-go { font-size: var(--t-small); font-weight: 500; padding-top: var(--s-2); margin-top: var(--s-1); border-top: 1px solid var(--line); }
 .target__to-go--done { color: var(--p-ink); }
 .ring-track { stroke: var(--p-surface); }
-.ring-fill { stroke: var(--brand-white); transition: stroke-dashoffset 900ms var(--ease-enter); }
+.ring-fill { stroke: var(--brand-pink); transition: stroke-dashoffset 900ms var(--ease-enter); }
 
 /* time bar */
 .timebar { display: grid; gap: var(--s-3); }
 .timebar__track { position: relative; height: 12px; border-radius: 999px; background: var(--p-surface); overflow: hidden; }
-.timebar__fill { position: absolute; inset: 0; border-radius: 999px; background: var(--brand-white); transform-origin: left; }
+.timebar__fill { position: absolute; inset: 0; border-radius: 999px; background: var(--brand-pink); transform-origin: left; }
 .timebar__labels { display: flex; justify-content: space-between; font-size: var(--t-small); color: var(--p-muted); gap: var(--s-4); }
 .timebar__now { color: var(--p-ink); font-weight: 500; }
 .verdict-action { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
@@ -425,7 +426,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .msg--user { align-self: flex-end; }
 .msg--assistant { align-self: flex-start; }
 .msg__bubble { padding: var(--s-3) var(--s-4); border-radius: var(--r-md); line-height: 1.55; white-space: pre-wrap; }
-.msg--user .msg__bubble { background: var(--brand-white); color: var(--p-action-ink); border-bottom-right-radius: 4px; }
+.msg--user .msg__bubble { background: var(--p-inv-bg); color: var(--p-inv-ink); border-bottom-right-radius: 4px; }
 .msg--assistant .msg__bubble { background: var(--p-surface); border-bottom-left-radius: 4px; }
 .msg__quote, .composer__quote {
   font-size: var(--t-small); padding: var(--s-2) var(--s-3); border-left: 2px solid var(--p-ink);
@@ -522,7 +523,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .steps li::marker { color: var(--p-ink); font-weight: 600; }
 .joined__check {
   display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: var(--s-2); border-radius: 999px;
-  background: var(--brand-white); color: var(--p-action-ink);
+  background: var(--brand-pink); color: var(--brand-ink);
   animation: box-in 420ms var(--ease-enter) both;
 }
 .joined__check svg { width: 24px; height: 24px; }
