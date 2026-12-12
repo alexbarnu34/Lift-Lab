@@ -572,6 +572,8 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 }
 
 /* ---------- who drove the city lift (MVP-17) ---------- */
+.pill--good { background: color-mix(in oklch, var(--brand-cobalt) 14%, var(--card)); border-color: transparent; color: var(--brand-cobalt); }
+.pill--low { border-color: color-mix(in oklch, var(--brand-terracotta) 45%, transparent); color: var(--brand-terracotta); }
 .pill--small { min-height: 20px; padding: 0 var(--s-2); font-size: 11px; }
 .attr { display: grid; gap: var(--s-5); }
 .attr__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s-4); }

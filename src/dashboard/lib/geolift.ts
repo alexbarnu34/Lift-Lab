@@ -6,9 +6,9 @@ import type {
   CityLiftSummary,
   ConfidenceLevel,
   InfluencerAttribution,
-  InfluencerConversion,
 } from "@/lib/contracts";
 import { db } from "@/lib/db";
+import { conversionOf } from "@/lib/domain/conversion";
 import { NotFoundError } from "@/lib/errors";
 
 const PRODUCTION_SOURCES_NOTE =
@@ -30,14 +30,6 @@ function confidenceLevel(confidence: number): ConfidenceLevel {
   if (confidence >= 0.8) return "high";
   if (confidence >= 0.5) return "medium";
   return "low";
-}
-
-/** Lift share against views share: 1 means their views turned into lift exactly in proportion. */
-function conversionOf(liftShare: number, viewsShare: number): InfluencerConversion {
-  const efficiency = viewsShare > 0 ? liftShare / viewsShare : 0;
-  if (efficiency >= 0.8) return "converted";
-  if (efficiency >= 0.15) return "partly";
-  return "empty";
 }
 
 function roleOf(index: number, liftShare: number): AttributionRole {

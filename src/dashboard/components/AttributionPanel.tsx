@@ -10,11 +10,15 @@ import { SourceTag } from "./SourceTag";
 import { formatCompact } from "./format";
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
+// Resampling can only say "every time", never "certainly": the ends read >99% and <1%.
+const confidencePercent = (value: number) => (value >= 0.995 ? ">99%" : value > 0 && value <= 0.005 ? "<1%" : `${Math.round(value * 100)}%`);
 
 const CONVERSION_TEXT: Record<InfluencerConversion, { label: string; className: string }> = {
-  converted: { label: "Converted", className: "pill pill--done" },
-  partly: { label: "Partly converted", className: "pill pill--progress" },
-  empty: { label: "Empty views", className: "pill pill--warn" },
+  very_high: { label: "Very high conversion", className: "pill pill--done" },
+  high: { label: "High conversion", className: "pill pill--good" },
+  medium: { label: "Medium conversion", className: "pill pill--progress" },
+  low: { label: "Low conversion", className: "pill pill--low" },
+  very_low: { label: "Very low conversion", className: "pill pill--warn" },
 };
 
 const CONFIDENCE_TEXT: Record<ConfidenceLevel, string> = {
@@ -34,7 +38,7 @@ const ROLE_CLAIM: Record<AttributionRole, string> = {
 export function AttributionPanel({ attribution }: { attribution: CampaignAttributionView }) {
   const leader = attribution.influencers.find((i) => i.influencerId === attribution.leaderId);
   const front = attribution.influencers[0];
-  const converted = attribution.influencers.filter((i) => i.conversion === "converted").length;
+  const converted = attribution.influencers.filter((i) => i.conversion === "very_high" || i.conversion === "high").length;
 
   return (
     <div className="card attr">
@@ -47,7 +51,7 @@ export function AttributionPanel({ attribution }: { attribution: CampaignAttribu
             </p>
           ) : (
             <p className="attr__lede">
-              Not clear yet who drove the city lift: {front.name} is first in {percent(front.leadProbability)} of resamples,
+              Not clear yet who drove the city lift: {front.name} is first in {confidencePercent(front.leadProbability)} of resamples,
               and we name someone from {percent(attribution.leadThreshold)}.
             </p>
           )}
@@ -57,19 +61,19 @@ export function AttributionPanel({ attribution }: { attribution: CampaignAttribu
 
       <dl className="attr-stats">
         <div>
-          <dt>Explained by the influencers</dt>
+          <dt>Explained by their views</dt>
           <dd><span className="num" title="Source: simulated">{percent(attribution.cityLiftExplained)}</span></dd>
-          <p className="muted">of the differences in lift between cities follow where their views went</p>
+          <p className="muted">of the day-to-day rises in city streams follow where and when their views came</p>
         </div>
         <div>
           <dt>Confidence in the leader</dt>
-          <dd><span className="num" title="Source: simulated">{percent(front.leadProbability)}</span></dd>
+          <dd><span className="num" title="Source: simulated">{confidencePercent(front.leadProbability)}</span></dd>
           <p className="muted">of resamples put {front.name} first</p>
         </div>
         <div>
-          <dt>Converted</dt>
+          <dt>High conversion</dt>
           <dd><span className="num">{converted} of {attribution.influencers.length}</span></dd>
-          <p className="muted">influencers turned their views into city lift at least in proportion</p>
+          <p className="muted">influencers carry most of the city lift</p>
         </div>
       </dl>
 
@@ -87,8 +91,8 @@ export function AttributionPanel({ attribution }: { attribution: CampaignAttribu
       </div>
 
       <p className="note muted">
-        How we read it: a city that rose where mostly one influencer was seen points to them; a city seen by everyone
-        cannot tell them apart. Shares come from all cities at once; ranges and confidence from resampling the cities.
+        How we read it: every day, each city’s extra streams are credited to the influencers whose views were there in the
+        2 days before; a city that did not rise credits nobody. Ranges and confidence come from resampling the campaign days.
       </p>
     </div>
   );
@@ -121,7 +125,7 @@ function InfluencerRow({ person, isLeader }: { person: InfluencerAttribution; is
         </span>
         <span className="attr-row__conf">
           <span className="attr-conf" data-level={person.confidenceLevel}>{CONFIDENCE_TEXT[person.confidenceLevel]}</span>
-          <span className="num muted">{percent(person.confidence)}</span>
+          <span className="num muted">{confidencePercent(person.confidence)}</span>
         </span>
         <span className="attr-row__city">
           {telling ? (
@@ -137,7 +141,7 @@ function InfluencerRow({ person, isLeader }: { person: InfluencerAttribution; is
       <div className="attr-item__body">
         <p className="attr-card__meta muted">
           {isLeader ? "Led the city lift. " : ""}
-          {percent(person.confidence)} of resamples {ROLE_CLAIM[person.role]}. {formatCompact(person.totalViews)} views (
+          {confidencePercent(person.confidence)} of resamples {ROLE_CLAIM[person.role]}. {formatCompact(person.totalViews)} views (
           {percent(person.viewsShareOfCampaign)} of the campaign), {percent(person.convertingViewsShare)} of them in cities that converted.
         </p>
         <ul className="attr-cities" aria-label={`Top cities for ${person.name}`}>

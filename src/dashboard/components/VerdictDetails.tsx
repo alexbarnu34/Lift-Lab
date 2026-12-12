@@ -9,13 +9,17 @@ import { SourceTag } from "./SourceTag";
 import { formatSigned } from "./format";
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
+// Resampling can only say "every time", never "certainly": the ends read >99% and <1%.
+const confidencePercent = (value: number) => (value >= 0.995 ? ">99%" : value > 0 && value <= 0.005 ? "<1%" : `${Math.round(value * 100)}%`);
 const signedPercent = (value: number) => `${value >= 0 ? "+" : "−"}${Math.abs(value).toFixed(1)}%`;
 const TOP_CITIES = 3;
 
 const CONVERSION_PILL = {
-  converted: { label: "Converted", className: "pill pill--done pill--small" },
-  partly: { label: "Partly", className: "pill pill--progress pill--small" },
-  empty: { label: "Empty views", className: "pill pill--warn pill--small" },
+  very_high: { label: "Very high", className: "pill pill--done pill--small" },
+  high: { label: "High", className: "pill pill--good pill--small" },
+  medium: { label: "Medium", className: "pill pill--progress pill--small" },
+  low: { label: "Low", className: "pill pill--low pill--small" },
+  very_low: { label: "Very low", className: "pill pill--warn pill--small" },
 } as const;
 
 const ACTION_LABEL: Record<NextEuroKind, { label: string; className: string }> = {
@@ -46,7 +50,7 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
   const quotes = {
     cities: `Where it worked: ${best.map((c) => `${c.city} ${formatSigned(c.extraStreamsPerDay)} a day (${signedPercent(c.liftPercent)})`).join(", ")}; empty views in ${empty.map((c) => c.city).join(", ") || "no city"}.`,
     influencers: attribution
-      ? `Who drove it: ${attribution.influencers.map((i) => `${i.name} ${percent(i.liftShare)} of the city lift (${i.conversion})`).join(", ")}.`
+      ? `Who drove it: ${attribution.influencers.map((i) => `${i.name} ${percent(i.liftShare)} of the city lift (${CONVERSION_PILL[i.conversion].label.toLowerCase()} conversion)`).join(", ")}.`
       : "Who drove it: no influencer attribution yet.",
     nextEuro: `Where to put the next euro: ${actions.map((a) => a.text).join(" ")}`,
   };
@@ -106,10 +110,10 @@ export function VerdictDetails({ geo, situation, onReply, onSeeCities }: Verdict
           {attribution && front ? (
             <>
               <p className="detail__lede">
-                {leader ? <><b>{leader.name}</b> led the city lift.</> : <>Not clear yet who led: {front.name} is first in {percent(front.leadProbability)} of resamples.</>}
+                {leader ? <><b>{leader.name}</b> led the city lift.</> : <>Not clear yet who led: {front.name} is first in {confidencePercent(front.leadProbability)} of resamples.</>}
               </p>
               <p className="box__note">
-                Confidence {percent(front.leadProbability)} · influencers explain {percent(attribution.cityLiftExplained)} of the differences between cities
+                Confidence {confidencePercent(front.leadProbability)} · their views explain {percent(attribution.cityLiftExplained)} of the daily rises in city streams
               </p>
               <ul className="detail-rows">
                 {attribution.influencers.map((i) => (

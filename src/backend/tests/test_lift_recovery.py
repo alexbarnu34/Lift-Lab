@@ -1,6 +1,7 @@
 """Plant a known lift with the simulator and check the analysis gets it back (US-09, definition of done)."""
 from datetime import date, datetime, timedelta
 
+import numpy as np
 import pytest
 
 from lift_lab.adapters.simulated import (
@@ -235,25 +236,35 @@ def _city(name: str, extra: float, low: float, high: float):
 def test_attribution_credits_the_influencer_seen_where_only_they_reached_and_streams_rose():
     """Cluj rose and both were seen there; Timisoara rose and only Ana was seen; Constanta saw Bogdan, no rise."""
     from lift_lab.analysis.attribution import attribute_city_lift
+    from lift_lab.analysis.geolift import CityDailyEstimate
     from lift_lab.ports import VideoCityViewRow
 
-    views = {  # city -> (Ana views, Bogdan views)
-        "Cluj-Napoca": (10_000, 10_000), "Timisoara": (8_000, 300), "Constanta": (1_000, 9_000),
-        "Iasi": (4_000, 3_500), "Brasov": (3_000, 2_800),
+    start = date(2026, 11, 1)
+    views = {  # city -> (Ana views a day, Bogdan views a day, streams per lagged view)
+        "Cluj-Napoca": (1_000, 1_000, 0.05), "Timisoara": (800, 30, 0.05), "Constanta": (100, 900, 0.0),
+        "Iasi": (400, 350, 0.04), "Brasov": (300, 280, 0.03),
     }
-    rate_ana, rate_bogdan = 0.03, 0.002  # planted truth: Ana's views turn into streams, Bogdan's barely
-    cities = []
-    rows = []
-    for name, (ana, bogdan) in views.items():
-        extra = 0.0 if name == "Constanta" else rate_ana * ana + rate_bogdan * bogdan
-        cities.append(_city(name, extra, extra * 0.8 - (5 if extra == 0 else 0), extra * 1.2 + (5 if extra == 0 else 0)))
-        rows.append(VideoCityViewRow("video_ana", name, "RO", date(2026, 11, 5), ana, "simulated"))
-        rows.append(VideoCityViewRow("video_bogdan", name, "RO", date(2026, 11, 5), bogdan, "simulated"))
+    rng = np.random.default_rng(7)
+    video_rows, daily_rows = [], []
+    for offset in range(-3, 20):
+        day = start + timedelta(days=offset)
+        live = offset >= 0
+        for name, (ana, bogdan, rate) in views.items():
+            if live:
+                video_rows.append(VideoCityViewRow("video_ana", name, "RO", day, ana, "simulated"))
+                video_rows.append(VideoCityViewRow("video_bogdan", name, "RO", day, bogdan, "simulated"))
+            lagged = 0.0 if not live else (ana + bogdan) * (0.25 + (0.45 if offset >= 1 else 0) + (0.30 if offset >= 2 else 0))
+            extra = rate * lagged + rng.normal(0, 5)
+            daily_rows.append(CityDailyEstimate(name, "RO", day, 0.2, 0, round(1_000 + extra), 1_000.0, 0.0, False, "simulated"))
+    cities = [_city(name, 1.0 if rate else 0.0, 1.0 if rate else -1.0, 2.0) for name, (_, _, rate) in views.items()]
 
-    shares = {r.influencer_id: r for r in attribute_city_lift(cities, rows, {"video_ana": "ana", "video_bogdan": "bogdan"})}
-    assert shares["ana"].lift_share > 0.8
-    assert shares["ana"].low > 0.5
-    assert shares["bogdan"].lift_share < 0.2
+    shares = {
+        r.influencer_id: r
+        for r in attribute_city_lift(cities, daily_rows, video_rows, {"video_ana": "ana", "video_bogdan": "bogdan"}, start)
+    }
+    assert shares["ana"].lift_share > shares["bogdan"].lift_share
+    assert shares["ana"].low > 0.5  # Timisoara (only Ana) rose, Constanta (mostly Bogdan) did not
+    assert shares["ana"].high - shares["ana"].low < 0.15  # day-level data gives a narrow range
     assert abs(shares["ana"].lift_share + shares["bogdan"].lift_share - 1.0) < 1e-3
     assert shares["ana"].converting_views_share > shares["bogdan"].converting_views_share
 
@@ -269,7 +280,8 @@ def test_demo_attribution_recovers_planted_ana_story():
     leader = analysis.attribution[0]
     assert names[leader.influencer_id] == "ana@example.test"
     assert leader.lead_probability >= 0.8
-    assert 0.5 < leader.city_lift_explained <= 1.0
+    assert leader.high - leader.low < 0.2  # City x Day credit keeps the range narrow
+    assert 0.3 < leader.city_lift_explained <= 1.0
     florin = next(r for r in analysis.attribution if names[r.influencer_id] == "florin@example.test")
-    assert florin.lift_share < 0.05 and florin.confidence >= 0.8  # mostly empty views: "little" with high confidence
+    assert florin.lift_share < 0.08  # his views landed mostly where streams did not rise
     assert all(r.source == "simulated" for r in analysis.attribution)

@@ -207,8 +207,8 @@ export interface InfluencerAttribution {
 
 export type AttributionRole = "led" | "helped" | "little";
 export type ConfidenceLevel = "high" | "medium" | "low";
-/** Did their views turn into city lift at least in proportion to how many views they brought? */
-export type InfluencerConversion = "converted" | "partly" | "empty";
+/** How much of the city lift their views turned into: five levels from the share, one lower when views were mostly wasted. */
+export type InfluencerConversion = "very_high" | "high" | "medium" | "low" | "very_low";
 
 export interface CampaignAttributionView {
   method: string;

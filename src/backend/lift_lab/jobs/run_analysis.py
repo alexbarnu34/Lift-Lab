@@ -75,9 +75,11 @@ def _attribute(
 ) -> list[InfluencerLiftShareResult] | None:
     if geolift is None or not video_city_rows or not influencer_by_video:
         return None
-    in_window = [r for r in video_city_rows if r.day >= campaign_start]
     try:
-        return attribute_city_lift(geolift.cities, in_window, influencer_by_video)
+        # Rows from before the start stay in: the lag needs the views of the 2 days before each day.
+        return attribute_city_lift(
+            geolift.cities, geolift.daily_rows, video_city_rows, influencer_by_video, campaign_start
+        )
     except InsufficientDataError:
         return None  # too little to tell influencers apart: show nothing rather than a guess
 

@@ -39,7 +39,7 @@ function person(name: string, conversion: InfluencerAttribution["conversion"], l
 const cities = [city("Cluj", 37.6, true, 0.18), city("Iasi", 25, true, 0.08), city("Brasov", 19, true, 0.06), city("Constanta", 0.6, false, 0.1), city("Madrid", -1, false, 0.04)];
 const attribution: CampaignAttributionView = {
   method: "test", cityLiftExplained: 0.8, leaderId: "Ana", leadThreshold: 0.8,
-  influencers: [person("Ana", "converted", 0.86), person("Daria", "converted"), person("Florin", "empty")],
+  influencers: [person("Ana", "very_high", 0.86), person("Daria", "high"), person("Emil", "low"), person("Florin", "very_low")],
 };
 
 test("next euro: a converting campaign invests in converters, targets the best cities, cuts empty reach", () => {
@@ -54,4 +54,18 @@ test("next euro: a campaign without a clear rise holds the budget and invests in
   const actions = buildNextEuroActions("stop_change", cities, attribution);
   assert.equal(actions[0].kind, "hold");
   assert.ok(!actions.some((a) => a.kind === "invest"));
+});
+
+import { conversionOf } from "../lib/domain/conversion";
+
+test("conversion: five levels from the share of the city lift", () => {
+  assert.equal(conversionOf(0.55, 0.5), "very_high");
+  assert.equal(conversionOf(0.24, 0.26), "high");
+  assert.equal(conversionOf(0.12, 0.1), "medium");
+  assert.equal(conversionOf(0.03, 0.03), "low");
+  assert.equal(conversionOf(0.02, 0.02), "very_low");
+});
+test("conversion: one level lower when most views landed where streams did not rise", () => {
+  assert.equal(conversionOf(0.048, 0.08), "very_low"); // low by share, but views mostly wasted
+  assert.equal(conversionOf(0.25, 0.4), "medium");
 });
