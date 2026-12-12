@@ -41,7 +41,7 @@ export default function CampaignChatsPage({ params }: { params: Promise<{ id: st
     <div className="dash" data-chat={chat.open ? "open" : "closed"}>
       <div className="dash__content">
         <div className="dash__inner">
-          <CampaignHeader campaignId={id} campaign={dashboard?.campaign} current="chats" actions={chat.button} />
+          <CampaignHeader campaignId={id} campaign={dashboard?.campaign} current="chats" />
 
           <section className="section" aria-labelledby="chats-heading">
             <div className="section__head">
