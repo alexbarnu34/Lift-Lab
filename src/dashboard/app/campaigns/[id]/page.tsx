@@ -15,6 +15,17 @@ type VerdictState =
   | { kind: "error"; message: string }
   | { kind: "shown"; verdict: VerdictView };
 
+// HACKATHON SHORTCUT: lib/api.ts throws a plain Error whose message ends in the HTTP status.
+// Proper fix (Job 2): an ApiError with a status field, so pages can tell "none yet" from "failed".
+function isNotFound(error: unknown): boolean {
+  return error instanceof Error && /: 404$/.test(error.message);
+}
+
+const NO_VERDICT_YET: Record<VerdictKind, string> = {
+  intermediate: "No verdict yet: the analysis has not run for this campaign.",
+  final: "The final verdict is not ready yet. It appears once the analysis runs after the campaign ends.",
+};
+
 function DashboardSkeleton() {
   // Same blocks and heights as the loaded page, so nothing jumps when the data lands.
   return (
@@ -35,6 +46,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
   const [loadError, setLoadError] = useState(false);
   const [verdict, setVerdict] = useState<VerdictState>({ kind: "none" });
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatStarted, setChatStarted] = useState(false);
   const [quoted, setQuoted] = useState<string | undefined>();
   const verdictRef = useRef<HTMLDivElement>(null);
   const scrollToVerdict = useRef(false);
@@ -52,7 +64,12 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     setVerdict({ kind: "loading" });
     getVerdict(id, kind)
       .then((found) => setVerdict({ kind: "shown", verdict: found }))
-      .catch(() => setVerdict({ kind: "error", message: "The verdict could not load. Try again in a few seconds." }));
+      .catch((error) =>
+        setVerdict({
+          kind: "error",
+          message: isNotFound(error) ? NO_VERDICT_YET[kind] : "The verdict could not load. Try again in a few seconds.",
+        }),
+      );
   }
 
   // When the campaign's time is over, the final verdict shows without a click.
@@ -68,9 +85,14 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
     verdictRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
   }, [verdict]);
 
+  function openChat() {
+    setChatStarted(true);
+    setChatOpen(true);
+  }
+
   function reply(quotedText: string) {
     setQuoted(quotedText);
-    setChatOpen(true);
+    openChat();
   }
 
   if (loadError) {
@@ -105,7 +127,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
               <div className="dash-head__actions">
                 <button
                   type="button" className="btn btn--secondary" aria-expanded={chatOpen} aria-controls="campaign-chat"
-                  onClick={() => setChatOpen(!chatOpen)}
+                  onClick={() => (chatOpen ? setChatOpen(false) : openChat())}
                 >
                   {chatOpen ? "Close chat" : "Ask about this campaign"}
                 </button>
@@ -166,9 +188,13 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
           </div>
         </div>
       )}
-      {chatOpen && (
-        <div id="campaign-chat" style={{ display: "contents" }}>
-          <ChatPanel campaignId={id} quotedVerdictBox={quoted} />
+      {/* Mounted on first open and kept while closed, so the conversation survives closing the panel. */}
+      {chatStarted && (
+        <div id="campaign-chat" className="chat-slot" hidden={!chatOpen}>
+          <ChatPanel
+            key={id} campaignId={id} campaignTitle={campaign?.title ?? "This campaign"}
+            quotedVerdictBox={quoted} onClearQuote={() => setQuoted(undefined)} onClose={() => setChatOpen(false)}
+          />
         </div>
       )}
     </div>

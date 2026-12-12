@@ -1,43 +1,191 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { sendChat } from "@/lib/api";
+import { CloseIcon, SendIcon } from "./icons";
 
 interface ChatPanelProps {
   campaignId: string;
+  campaignTitle: string;
   quotedVerdictBox?: string;
+  onClearQuote: () => void;
+  onClose: () => void;
 }
 
-interface ChatLine { role: "user" | "assistant"; text: string }
+type ChatLine =
+  | { id: number; role: "user"; text: string; quote?: string }
+  | { id: number; role: "assistant"; text: string; usedSimulatedData: boolean }
+  | { id: number; role: "error"; text: string; retry: { message: string; quote?: string; questionId: number } };
 
-// TODO(Job1): style. TODO(Job4): chat history under campaigns (cut first if time is short).
-export function ChatPanel({ campaignId, quotedVerdictBox }: ChatPanelProps) {
+// Recognition over recall: the questions a marketer asks first, one tap away.
+const SUGGESTED_QUESTIONS = [
+  "How is the analysis going?",
+  "Is the campaign turning into streams?",
+  "What should I do with the budget next?",
+];
+
+const MAX_MESSAGE_LENGTH = 2000;
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Typewriter: the answer is written out quickly (at most ~1.2s), once; reduced motion shows it whole. */
+function TypedText({ text, onDone }: { text: string; onDone: () => void }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      setShown(text.length);
+      onDone();
+      return;
+    }
+    const duration = Math.min(1200, text.length * 14);
+    const startedAt = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startedAt) / duration);
+      setShown(Math.round(text.length * t));
+      if (t < 1) frame = requestAnimationFrame(step);
+      else onDone();
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+  return <>{text.slice(0, shown)}</>;
+}
+
+export function ChatPanel({ campaignId, campaignTitle, quotedVerdictBox, onClearQuote, onClose }: ChatPanelProps) {
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [threadId, setThreadId] = useState<string | undefined>();
+  const [draft, setDraft] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const [typingId, setTypingId] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const nextId = useRef(1);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  // Focus goes to the input when the panel opens and when a verdict box is quoted.
+  useEffect(() => { inputRef.current?.focus(); }, [quotedVerdictBox]);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (body) body.scrollTo({ top: body.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [lines, waiting]);
+
+  async function ask(message: string, quote?: string) {
+    const text = message.trim();
+    if (!text || waiting) return;
+    // Optimistic update: the question shows at once, before the answer comes back.
+    const questionId = nextId.current++;
+    setLines((previous) => [...previous, { id: questionId, role: "user", text, quote }]);
+    setDraft("");
+    onClearQuote();
+    setWaiting(true);
+    try {
+      const response = await sendChat({ campaignId, threadId, message: text, quotedVerdictBox: quote });
+      const id = nextId.current++;
+      setThreadId(response.threadId);
+      setTypingId(id);
+      setLines((previous) => [...previous, { id, role: "assistant", text: response.answer, usedSimulatedData: response.usedSimulatedData }]);
+      setAnnouncement(response.answer);
+    } catch {
+      setLines((previous) => [...previous, {
+        id: nextId.current++, role: "error",
+        text: "The assistant could not answer right now.", retry: { message: text, quote, questionId },
+      }]);
+    } finally {
+      setWaiting(false);
+    }
+  }
+
+  function retry(line: Extract<ChatLine, { role: "error" }>) {
+    setLines((previous) => previous.filter((item) => item.id !== line.id && item.id !== line.retry.questionId));
+    void ask(line.retry.message, line.retry.quote);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const message = String(new FormData(form).get("message"));
-    form.reset();
-    setLines((previous) => [...previous, { role: "user", text: message }]);
-    const response = await sendChat({ campaignId, threadId, message, quotedVerdictBox });
-    setThreadId(response.threadId);
-    setLines((previous) => [...previous, { role: "assistant", text: response.answer }]);
+    void ask(draft, quotedVerdictBox);
   }
 
   return (
-    <aside>
-      <h2>Ask about this campaign</h2>
-      {quotedVerdictBox && <blockquote>{quotedVerdictBox}</blockquote>}
-      <ul>
-        {lines.map((line, index) => (
-          <li key={index}><strong>{line.role}:</strong> {line.text}</li>
-        ))}
-      </ul>
-      <form onSubmit={submit}>
-        <input name="message" required />
-        <button type="submit">Send</button>
+    <aside className="chat" aria-labelledby="chat-title" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
+      <header className="chat__head">
+        <div className="chat__heading">
+          <h2 className="chat__title" id="chat-title">Ask about this campaign</h2>
+          <p className="chat__sub">{campaignTitle}</p>
+        </div>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close chat"><CloseIcon /></button>
+      </header>
+
+      <div className="chat__body" ref={bodyRef}>
+        {lines.length === 0 && !waiting ? (
+          <div className="chat__welcome">
+            <p>Answers come only from the numbers stored for this campaign, and each one names its source.</p>
+            <div className="suggestions">
+              {SUGGESTED_QUESTIONS.map((question) => (
+                <button key={question} type="button" className="suggestion" onClick={() => ask(question, quotedVerdictBox)}>
+                  {question}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <ol className="chat__log">
+            {lines.map((line) => {
+              if (line.role === "user") {
+                return (
+                  <li key={line.id} className="msg msg--user">
+                    {line.quote && <blockquote className="msg__quote">{line.quote}</blockquote>}
+                    <p className="msg__bubble">{line.text}</p>
+                  </li>
+                );
+              }
+              if (line.role === "assistant") {
+                return (
+                  <li key={line.id} className="msg msg--assistant">
+                    <p className="msg__bubble" aria-hidden={typingId === line.id ? true : undefined}>
+                      {typingId === line.id ? <TypedText text={line.text} onDone={() => setTypingId(null)} /> : line.text}
+                    </p>
+                    {line.usedSimulatedData && <p className="msg__meta">Based on simulated demo data</p>}
+                  </li>
+                );
+              }
+              return (
+                <li key={line.id} className="msg msg--assistant">
+                  <p className="msg__bubble msg__bubble--error">{line.text}</p>
+                  <button type="button" className="btn btn--secondary btn--small" onClick={() => retry(line)}>Try again</button>
+                </li>
+              );
+            })}
+            {waiting && (
+              <li className="typing" aria-label="The assistant is writing"><span /><span /><span /></li>
+            )}
+          </ol>
+        )}
+        <p className="visually-hidden" aria-live="polite">{announcement}</p>
+      </div>
+
+      <form className="composer" onSubmit={submit}>
+        {quotedVerdictBox && (
+          <div className="composer__quote">
+            <span><span className="composer__quote-label">Replying to</span> {quotedVerdictBox}</span>
+            <button type="button" onClick={onClearQuote} aria-label="Remove the quoted box"><CloseIcon /></button>
+          </div>
+        )}
+        <div className="composer__row">
+          <label className="visually-hidden" htmlFor="chat-message">Your question</label>
+          <input
+            ref={inputRef} className="input" id="chat-message" name="message" autoComplete="off"
+            placeholder="Ask about the results" maxLength={MAX_MESSAGE_LENGTH}
+            value={draft} onChange={(event) => setDraft(event.target.value)}
+          />
+          <button type="submit" className="btn btn--primary" disabled={waiting || !draft.trim()} aria-label="Send">
+            <SendIcon />
+          </button>
+        </div>
       </form>
     </aside>
   );

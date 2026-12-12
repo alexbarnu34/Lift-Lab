@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lift Lab: campaign lift for record labels in Romania</title>
+<meta name="description" content="See how many extra streams a TikTok campaign brought a song in Romania, with a range, and what to do with the next euro.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Lift Lab: campaign lift for record labels in Romania">
+<meta property="og:description" content="Extra streams from a TikTok campaign, measured against control songs, with a range and a recommendation.">
+<meta property="og:image" content="/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f7efe7">
+<!-- <link rel="canonical" href="https://[the team's domain]/"> -->
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..700&family=Funnel+Sans:wght@400..600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<!-- the client's own colours (start.mjs brand): sand grounds, terracotta action, cobalt ink -->
+<style>
+:root {
+  --p-bg: #f7efe7; --p-surface: #eedfcf; --p-ink: #0c455b; --p-muted: #3f5d68;
+  --p-accent: #7a3e26; --p-accent-ink: #f7efe7; --p-action: #7a3e26; --p-action-ink: #f7efe7;
+  --p-inv-bg: #0c455b; --p-inv-surface: #215064; --p-inv-ink: #f7efe7; --p-inv-muted: #b6bebf;
+  --p-inv-accent: #f7efe7; --p-inv-accent-ink: #0c455b; --p-inv-action: #f7efe7; --p-inv-action-ink: #0c455b;
+  --font-display: "Funnel Display", system-ui, sans-serif;
+  --font-text: "Funnel Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.03em;
+  --display-tracking-xl: -0.04em;
+  --ly-scale: 0.98;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/diagrams/diagram.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/marquee-row/moment.js">
+<!-- page CSS: only inside the visuals. The pieces redraw Lift Lab's own screens (src/dashboard/components). -->
+<style>
+  /* Lift Lab's app palette, shared by every drawn screen */
+  .ll { --ll-card: #fffcf8; --ll-sand: #eedfcf; --ll-ink: #0c455b; --ll-muted: #3f5d68; --ll-terra: #7a3e26;
+        --ll-line: color-mix(in oklch, #0c455b 13%, transparent); color: var(--ll-ink); font-family: var(--font-text); }
+  .ll .tag { display: inline-block; font: 400 .78em/1.5 var(--font-mono); padding: 0 .5em; border-radius: 4px; background: color-mix(in oklch, #7a3e26 12%, #fffcf8); color: var(--ll-terra); white-space: nowrap; }
+  .ll .st { display: inline-flex; align-items: center; gap: .45em; font-weight: 500; white-space: nowrap; }
+  .ll .st::before { content: ""; width: .55em; height: .55em; border-radius: 50%; background: currentColor; }
+  .ll .st--done { color: var(--ll-ink); }
+  .ll .st--progress { color: var(--ll-terra); }
+  .ll .st--quiet { color: var(--ll-muted); }
+  .ll .st--quiet::before { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .ll .ring { display: block; }
+  .ll .ring circle { fill: none; stroke-width: 3.2; }
+  .ll .ring .track { stroke: var(--ll-sand); }
+  .ll .ring .fill { stroke: var(--ll-ink); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+  .ll .num { font-family: var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
+  .ll .muted { color: var(--ll-muted); }
+  .ll .bar { height: .5em; border-radius: 99px; background: var(--ll-sand); overflow: hidden; }
+  .ll .bar i { display: block; height: 100%; background: var(--ll-ink); border-radius: inherit; }
+  .ll .range { position: relative; height: 1.6em; }
+  .ll .range::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--ll-line); }
+  .ll .range .zero { position: absolute; top: 10%; bottom: 10%; border-left: 1px dashed var(--ll-muted); }
+  .ll .range .band { position: absolute; top: 30%; bottom: 30%; border-radius: 99px; background: color-mix(in oklch, #0c455b 30%, #fffcf8); }
+  .ll .range .point { position: absolute; top: 12%; bottom: 12%; width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ll-ink); }
+  .ll .quad { display: grid; grid-template-columns: 1fr 1fr; gap: .35em; }
+  .ll .quad span { padding: .5em .6em; border-radius: 6px; background: color-mix(in oklch, #eedfcf 55%, #fffcf8); line-height: 1.3; }
+  .ll .quad b { display: block; font-weight: 500; }
+  .ll .quad small { color: var(--ll-muted); font-size: .86em; }
+  .ll .quad [data-on] { background: var(--ll-terra); color: #fffcf8; }
+  .ll .quad [data-on] small { color: color-mix(in oklch, #fffcf8 82%, #7a3e26); }
+
+  /* hero collage: the pieces are sized in % of the collage and their text in container units */
+  .ly-collage { container-type: inline-size; }
+  .ly-collage .ly-piece { background: var(--ll-card); box-shadow: 0 1px 2px rgb(12 69 91 / .08), 0 22px 48px -24px rgb(12 69 91 / .35); }
+  .ly-collage .pc { padding: 3.6cqw; display: grid; align-content: start; gap: 1.6cqw; font-size: max(13px, 2.1cqw); line-height: 1.35; }
+  .pc .row { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; }
+  .pc .lbl { display: flex; align-items: center; gap: 1.2cqw; flex-wrap: wrap; }
+  .pc .ring { width: 12cqw; height: 12cqw; }
+  .pc .big { font-size: 5.8cqw; }   /* under 40px: a figure in a mock, never a heading */
+  .pc .rule { border-top: 1px solid var(--ll-line); padding-top: 1.6cqw; font-weight: 500; }
+  .pc--box .big { font-size: 5.4cqw; }
+  .close--word .btn { height: 64px; padding-inline: var(--s-6); font-size: var(--t-lead); }   /* the same size as the hero's button */
+  #verdicts .card p { color: var(--p-ink); }
+  #questions .consent { margin-top: var(--s-6); }
+  .close__word { line-height: 1.05; }
+  .pc--terra .big { color: var(--ll-terra); }
+  .pc .inf { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 2cqw; padding-top: 1.6cqw; border-top: 1px solid var(--ll-line); }
+  .pc .inf:first-of-type { border-top: 0; padding-top: 0; }
+  .pc .av { width: 6cqw; height: 6cqw; border-radius: 50%; display: grid; place-items: center; background: var(--ll-sand); font-weight: 500; }
+  .pc .av--pending { background: none; box-shadow: inset 0 0 0 1px var(--ll-muted); border: 0; }
+  .pc .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4cqw; }
+  .pc .stats b { display: block; font: 400 4cqw/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .pc .stats small { color: var(--ll-muted); }
+  .pc .q { justify-self: end; max-width: 86%; background: var(--ll-ink); color: #fffcf8; padding: 1.6cqw 2.4cqw; border-radius: 2.4cqw 2.4cqw .6cqw 2.4cqw; }
+  .pc .a { max-width: 92%; background: color-mix(in oklch, #eedfcf 55%, #fffcf8); padding: 1.6cqw 2.4cqw; border-radius: 2.4cqw 2.4cqw 2.4cqw .6cqw; }
+  .pc--chat { padding-bottom: 12cqw; }   /* the pause disc sits on this piece's lower right corner */
+  @media (max-width: 639px) { .ly-collage .pc { padding: 3cqw; gap: 1.2cqw; } .pc .hide-sm { display: none; } }
+
+  /* the app window: Lift Lab's dashboard, the sidebar beside the open campaign */
+  .app.ui { --fx-bg: #fffcf8; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+  .app .side { height: 100%; padding: 20px 16px; display: grid; align-content: start; gap: 12px; background: #f3e6d8; font-size: 13px; }
+  .app .side__brand { display: flex; align-items: center; gap: 8px; font: 400 18px/1 var(--font-display); }
+  .app .side__brand i { width: 14px; height: 14px; border-radius: 50%; border: 4px solid var(--ll-terra); }
+  .app .side__new { height: 36px; border-radius: 8px; background: var(--ll-terra); color: #fffcf8; display: grid; place-items: center; font-weight: 500; }
+  .app .side__camp { padding: 8px 10px; border-radius: 8px; display: grid; gap: 2px; }
+  .app .side__camp[aria-current] { background: var(--ll-card); box-shadow: 0 0 0 1px var(--ll-line); }
+  .app .side__camp b { font-weight: 500; font-size: 14px; }
+  .app .open { padding: 24px 28px; display: grid; gap: 18px; align-content: start; font-size: 13px; }
+  .app .open__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .app .open__title { display: block; font-weight: 400; font: 400 28px/1.1 var(--font-display); letter-spacing: -0.02em; margin: 4px 0 0; }
+  .app .open__btn { padding: 8px 14px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--ll-muted); font-weight: 500; white-space: nowrap; }
+  .app .banner { padding: 10px 14px; border-radius: 8px; background: var(--ll-sand); }
+  .app .open .h4 { font: 400 17px/1.2 var(--font-display); margin: 0; display: flex; justify-content: space-between; align-items: baseline; }
+  .app .open .h4 span { font: 400 13px var(--font-text); color: var(--ll-muted); }
+  .app .infs { border: 1px solid var(--ll-line); border-radius: 12px; background: var(--ll-card); }
+  .app .infs > div { display: grid; grid-template-columns: 28px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 14px; }
+  .app .infs > div + div { border-top: 1px solid var(--ll-line); }
+  .app .infs .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--ll-sand); }
+  .app .infs .av--pending { background: none; box-shadow: inset 0 0 0 1px var(--ll-muted); }
+  .app .tgts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .app .tgt { border: 1px solid var(--ll-line); border-radius: 12px; background: var(--ll-card); padding: 14px; display: grid; gap: 8px; align-content: start; }
+  .app .tgt .ring { width: 44px; height: 44px; }
+  .app .tgt .num { font-size: 26px; }
+  .app .tgt .rule { border-top: 1px solid var(--ll-line); padding-top: 8px; font-weight: 500; }
+  .app .tgt .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .app .time { display: grid; gap: 8px; }
+  .app .time .row { display: flex; justify-content: space-between; color: var(--ll-muted); }
+  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } .app .tgts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 1023px) {
+    .app.ui { grid-template-columns: minmax(0, 1fr); }
+    .app > .app__pane--list { display: none; }
+    .app > .app__pane + .app__pane { border-left: 0; }
+    .app .tgts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 639px) { .app .open { padding: 16px; } .app .open__btn, .app .tgt .st, .app .open .h4 span { display: none; } }
+
+  /* verdict cards: one situation each, drawn as Lift Lab's recommendation box */
+  #verdicts .panel { --p-h: 360px; --ground-bg: #eedfcf; }
+  #verdicts .panel { background-image: none; flex: 0 0 auto; height: var(--p-h); }   /* flat: the client rules out gradients */
+  #verdicts .panel::before { display: none; }
+  #verdicts .stage > .at-rise { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100% - 48px)); }
+  #verdicts .vbox { width: 100%; padding: 20px; border-radius: 12px; background: var(--ll-card); display: grid; gap: 12px; font-size: 13px; box-shadow: 0 1px 2px rgb(12 69 91 / .08), 0 18px 40px -24px rgb(12 69 91 / .35); }
+  #verdicts .vbox__k { display: flex; align-items: center; gap: 8px; color: var(--ll-muted); }
+  #verdicts .vbox__k i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1px var(--ll-line); font-style: normal; font-size: 12px; }
+  #verdicts .vbox .h4 { display: block; margin: 0; font: 400 26px/1 var(--font-display); color: var(--ll-terra); letter-spacing: -0.02em; }
+  @media (max-width: 639px) { #verdicts .panel { --p-h: 200px; } #verdicts .vbox .quad { display: none; } }
+
+  /* the chat on the dark band: Lift Lab's chat panel */
+  #chat .frame { --ratio: 80%; background: var(--p-inv-surface); border: 0; }
+  .chatwin { width: 100%; color: #0c455b; border-radius: 16px; background: var(--ll-card); padding: 20px; display: grid; gap: 14px; font-size: 14px; line-height: 1.45; box-shadow: 0 24px 60px -30px rgb(0 0 0 / .6); }
+  .chatwin__head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--ll-line); padding-bottom: 12px; }
+  .chatwin__head b { font: 400 18px/1.2 var(--font-display); font-weight: 400; }
+  .chatwin .chatwin__quote { border-left: 3px solid var(--ll-terra); padding: 6px 10px; background: color-mix(in oklch, #eedfcf 55%, #fffcf8); border-radius: 0 8px 8px 0; }
+  .chatwin .q { justify-self: end; max-width: 86%; background: var(--ll-ink); color: #fffcf8; padding: 10px 14px; border-radius: 14px 14px 4px 14px; }
+  .chatwin .a { max-width: 92%; background: color-mix(in oklch, #eedfcf 55%, #fffcf8); padding: 10px 14px; border-radius: 14px 14px 14px 4px; display: grid; gap: 6px; }
+  .chatwin .meta { font-size: 13px; color: var(--ll-muted); }
+  .chatwin .input { display: flex; gap: 8px; }
+  .chatwin .input span { flex: 1; white-space: nowrap; height: 44px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--ll-line); padding: 0 14px; display: flex; align-items: center; color: var(--ll-muted); }
+  .chatwin .input i { width: 44px; height: 44px; border-radius: 8px; background: var(--ll-terra); }
+  #chat .stage > .at-rise { left: 50%; top: 56px; transform: translateX(-50%); width: min(400px, calc(100% - 48px)); }
+  @media (max-width: 639px) { #chat .stage > .at-rise { top: 24px; } .chatwin .chatwin__quote { display: none; } }
+
+  #method .frame { --ratio: 80%; background: #fffcf8; }
+  .consent { max-width: 400px; padding: 20px; border-radius: 12px; background: var(--ll-card); border: 1px solid var(--ll-line); display: grid; gap: 12px; font-size: 14px; }
+  .consent__head { display: flex; align-items: center; gap: 10px; }
+  .consent__head b { font-weight: 500; }
+  .consent ul { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 0; padding: 0; list-style: none; color: var(--ll-muted); }
+  .consent__btn { height: 40px; border-radius: 8px; background: #000; color: #fff; display: grid; place-items: center; font-weight: 500; }
+  #method .dg { position: absolute; inset: 0; }
+  #method .method__row { margin-top: var(--s-8); }
+  @media (max-width: 639px) { #method .frame { --ratio: 110%; } }
+</style>
+</head>
+<body>
+<!-- type: software (a measurement app for label marketers)
+     deal: hero triptych, nav nav-cards dealt -> nav-centre (no photographs for the picture cards), close close-word,
+     footer footer-dark, rhythm dark-band, buttons tonal -> solid (the app's own buttons are solid), mark ring,
+     palette: the client's own colours (sand #dfbfa0, terracotta #7a3e26, cobalt #0c455b) through start.mjs brand,
+     pairing funnel (Funnel Display + Funnel Sans, as in the app); grounds: flat (the hero's topglow and the
+     grain-gradient effect are left out: the client rules out gradients and grain)
+     moments: marquee-row, the last row of #method -->
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>Lift Lab</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#dashboard">Dashboard</a></div>
+      <div class="nav__item"><a class="nav__link" href="#method">Method</a></div>
+      <div class="nav__item"><a class="nav__link" href="#verdicts">Verdicts</a></div>
+      <div class="nav__item"><a class="nav__link" href="#chat">Chat</a></div>
+      <div class="nav__item"><a class="nav__link" href="#questions">Questions</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="/login">Try the demo</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--triptych" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="span-3">
+        <h1 id="hero-h">Campaign lift for record labels</h1>
+        <p class="hero__lead">Lift Lab compares your song's daily streams in Romania with 3 to 5 similar songs and shows how many extra streams a TikTok campaign brought.</p>
+      </div>
+      <div class="ly-collage ll span-6 start-4" role="img" aria-label="Pieces of the Lift Lab dashboard on simulated data: target cards, the campaign time bar, a verdict with its range and recommendation, influencers with their TikToks and a chat answer">
+        <div class="ly-collage__set is-on">
+          <div class="ly-piece pc" style="left: 4%; top: 6%; width: 54%; height: 44%">
+            <div class="row"><svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="fill" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="100 100"/></svg><span class="st st--done">Completed</span></div>
+            <span class="lbl">Campaign views <span class="tag">simulated</span></span>
+            <span class="num big">120,000</span>
+            <span class="muted">of 100,000 views goal</span>
+            <span class="rule hide-sm" style="color: var(--ll-terra)">Goal reached</span>
+          </div>
+          <div class="ly-piece pc" style="left: 62%; top: 10%; width: 34%">
+            <b style="font-weight: 500">Campaign time</b>
+            <div class="bar"><i style="width: 50%"></i></div>
+            <span class="muted">Day 7 of 14 · 50%</span>
+          </div>
+          <div class="ly-piece pc" style="left: 4%; top: 58%; width: 32%; height: 30%">
+            <span class="lbl">Influencers joined</span>
+            <span class="num big">3</span>
+            <span class="muted hide-sm">of 5 influencers goal</span>
+          </div>
+          <div class="ly-piece pc" style="left: 42%; top: 56%; width: 54%; height: 40%">
+            <div class="row"><svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="fill" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="50 100"/></svg><span class="st st--progress">In progress</span></div>
+            <span class="lbl">Sound creates <span class="tag">simulated</span></span>
+            <span class="num big">150</span>
+            <span class="muted hide-sm">of 300 creates goal · 150 to go</span>
+          </div>
+        </div>
+        <div class="ly-collage__set" aria-hidden="true">
+          <div class="ly-piece pc" style="left: 4%; top: 6%; width: 60%; height: 42%">
+            <span class="lbl">Conversion <span class="tag">simulated</span></span>
+            <span><span class="num big">+850</span> streams a day</span>
+            <div class="range"><span class="zero" style="left: 8%"></span><span class="band" style="left: 26%; right: 6%"></span><span class="point" style="left: 64%"></span></div>
+            <span class="muted">Likely between 300 and 1,400 a day</span>
+          </div>
+          <div class="ly-piece pc pc--box" style="left: 68%; top: 6%; width: 28%; height: 36%">
+            <span class="lbl">Social size</span>
+            <span class="num big">Big reach</span>
+            <span class="muted">3 of 5 joined</span>
+          </div>
+          <div class="ly-piece pc" style="left: 4%; top: 54%; width: 34%">
+            <b style="font-weight: 500">Intermediate verdict</b>
+            <span class="muted">Computed 8 Dec 2026</span>
+          </div>
+          <div class="ly-piece pc pc--box pc--terra" style="left: 44%; top: 50%; width: 52%; height: 46%">
+            <span class="lbl">Recommendation</span>
+            <span class="num big">Scale</span>
+            <div class="quad hide-sm"><span data-on><b>Scale</b></span><span><b>Stop or change</b></span><span><b>Boost</b></span><span><b>Cut early</b></span></div>
+          </div>
+        </div>
+        <div class="ly-collage__set" aria-hidden="true">
+          <div class="ly-piece pc" style="left: 4%; top: 6%; width: 58%">
+            <div class="inf"><span class="av">C</span><span>Creator One<br><span class="muted">1 video</span></span><span class="st st--done">Joined</span></div>
+            <div class="inf"><span class="av av--pending">T</span><span>two@example.com<br><span class="muted">Waiting for the TikTok login</span></span><span class="st st--quiet">Pending</span></div>
+          </div>
+          <div class="ly-piece pc" style="left: 4%; top: 50%; width: 48%">
+            <span class="lbl">Posted 3 Dec <span class="tag">simulated</span></span>
+            <div class="stats"><span><b>54K</b><small>Views</small></span><span><b>4.1K</b><small>Likes</small></span><span><b>210</b><small>Comments</small></span><span><b>95</b><small>Shares</small></span></div>
+          </div>
+          <div class="ly-piece pc pc--chat" style="left: 56%; top: 34%; width: 40%; height: 62%">
+            <span class="q">Is the campaign turning into streams?</span>
+            <span class="a">Yes. The analysis puts it at about 850 extra streams a day, likely between 300 and 1,400. This data is simulated.</span>
+          </div>
+        </div>
+      </div>
+      <div class="span-3 start-10 hero__cta"><a class="btn btn--primary" href="/login">Try the demo</a></div>
+    </div></div>
+  </section>
+
+  <section class="section" id="dashboard" aria-labelledby="dashboard-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 id="dashboard-h" class="span-5">Every campaign on one dashboard</h2>
+        <p class="span-6 start-7">Pick a campaign in the sidebar. Its influencers and their TikToks come first, then the four targets with their status, the time bar and the verdict. <a class="link" href="#method">See how lift is measured</a></p>
+      </div>
+      <div class="ui app ll" role="img" aria-label="The Lift Lab dashboard: the campaign list beside the open campaign Summer push, with its four target cards and the campaign time bar, on simulated data">
+        <div class="app__pane app__pane--list">
+          <div class="side">
+            <span class="side__brand"><i></i>Lift Lab</span>
+            <span class="muted">Global Records (demo)</span>
+            <span class="side__new">New campaign</span>
+            <span class="muted" style="margin-top: 8px">Campaigns</span>
+            <span class="side__camp" aria-current="page"><b>Summer push</b><span class="muted">Running, ends 15 Dec <span class="tag">simulated</span></span></span>
+            <span class="side__camp"><b>Winter teaser</b><span class="muted">Finished <span class="tag">simulated</span></span></span>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open">
+          <div class="open">
+            <div class="open__head">
+              <div><span class="muted">Demo Song by Demo Artist · <span style="font-family: var(--font-mono)">#liftlab_demo1</span></span><b class="open__title">Summer push</b></div>
+              <span class="open__btn">Ask about this campaign</span>
+            </div>
+            <div class="banner">This campaign runs on simulated demo data. Every number shows where it comes from.</div>
+            <div class="h4">Targets <span>Status from each goal and today's numbers</span></div>
+            <div class="tgts">
+              <div class="tgt"><div class="top"><svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="fill" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="60 100"/></svg><span class="st st--progress">In progress</span></div><span>Influencers joined <span class="tag">simulated</span></span><span class="num">3</span><span class="muted hide-sm">of 5 influencers goal</span><span class="rule">2 influencers to go</span></div>
+              <div class="tgt"><div class="top"><svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="fill" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="100 100"/></svg><span class="st st--done">Completed</span></div><span>Campaign views <span class="tag">simulated</span></span><span class="num">120,000</span><span class="muted">of 100,000 views goal</span><span class="rule" style="color: var(--ll-terra)">Goal reached</span></div>
+              <div class="tgt"><div class="top"><svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"/><circle class="fill" cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="50 100"/></svg><span class="st st--progress">In progress</span></div><span>Sound creates <span class="tag">simulated</span></span><span class="num">150</span><span class="muted">of 300 creates goal</span><span class="rule">150 creates to go</span></div>
+              <div class="tgt"><div class="top"><svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16" stroke-dasharray="3 3"/></svg><span class="st st--quiet">Not started</span></div><span>Extra streams <span class="tag">simulated</span></span><span class="num">No data</span><span class="muted">of 20,000 streams goal</span><span class="rule">Waiting for the first data</span></div>
+            </div>
+            <div class="time">
+              <div class="h4">Campaign time <span>14 days</span></div>
+              <div class="bar"><i style="width: 50%"></i></div>
+              <div class="row"><span>1 Dec 2026</span><span>Day 7 of 14 · 50%</span><span>15 Dec 2026</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="method" aria-labelledby="method-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-5">
+          <h2 id="method-h">Measures lift against control songs</h2>
+          <p class="t-lead">Lift Lab picks 3 to 5 songs that charted like yours but had no campaign, and compares daily streams before and after the start.</p>
+          <ul class="stack-3">
+            <li>Romania only, from daily chart streams</li>
+            <li>A range from 1,000 resamples, never one number</li>
+            <li>Video spikes grouped into waves, then timed</li>
+          </ul>
+        </div>
+        <div class="frame frame--split span-6 start-7">
+          <div class="dg" data-diagram><script type="application/json">{"layout": "lanes", "alt": "The campaign song's daily streams go into the lift analysis, which gives a lift with its range, waves of TikTok activity and a timing check, then a verdict.", "curve": "curve", "input": {"label": "Song", "icon": "spotify", "meta": "daily streams"}, "core": {"label": "Lift analysis", "icon": "ui:chart-column"}, "lanes": [{"label": "Lift", "icon": "ui:chart-column", "meta": "95%"}, {"label": "Waves", "icon": "tiktok", "meta": "per video"}, {"label": "Timing", "icon": "ui:refresh-cw", "meta": "3 days"}], "output": {"label": "Verdict", "icon": "ui:check", "done": true}}</script></div>
+        </div>
+      </div>
+      <div class="method__row" data-moment="marquee-row" data-moment-opts='{"speed": 36}'>
+        <ul class="mo-mq__track"><li>Daily streams</li><li>Chart rank</li><li>Sound creates</li><li>Hashtag views</li><li>Likes</li><li>Comments</li><li>Shares</li><li>Control songs</li><li>Waves</li><li>Timing checks</li><li>Ranges</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section g2" id="verdicts" aria-labelledby="verdicts-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head">
+          <h2 id="verdicts-h">Lift Lab ends every verdict with one recommendation</h2>
+        </div>
+        <div class="grid">
+          <article class="card card--row card--open span-6">
+            <h3>Scale a campaign that works</h3>
+            <p>Big reach and a clear rise in streams. Repeat the campaign at a larger size.</p>
+            <div class="panel"><div class="stage"><div class="at-rise ll">
+              <div class="vbox ui" role="img" aria-label="A Lift Lab recommendation box on its 2 by 2 grid"><span class="vbox__k"><i>3</i>Recommendation</span><b class="h4">Scale</b><div class="quad"><span data-on><b>Scale</b><small>Big social, streams rose</small></span><span><b>Stop or change</b><small>Big social, no clear rise</small></span><span><b>Boost</b><small>Small social, streams rose</small></span><span><b>Cut early</b><small>Small social, no clear rise</small></span></div></div>
+            </div></div></div>
+          </article>
+          <article class="card card--row card--open span-6">
+            <h3>Boost a small campaign</h3>
+            <p>Few views, yet streams rose. Put more money behind the same idea.</p>
+            <div class="panel"><div class="stage"><div class="at-rise ll">
+              <div class="vbox ui" role="img" aria-label="A Lift Lab recommendation box on its 2 by 2 grid"><span class="vbox__k"><i>3</i>Recommendation</span><b class="h4">Boost</b><div class="quad"><span><b>Scale</b><small>Big social, streams rose</small></span><span><b>Stop or change</b><small>Big social, no clear rise</small></span><span data-on><b>Boost</b><small>Small social, streams rose</small></span><span><b>Cut early</b><small>Small social, no clear rise</small></span></div></div>
+            </div></div></div>
+          </article>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card card--row card--open span-6">
+          <h3>Change a campaign that stays on TikTok</h3>
+          <p>Big reach, no clear rise in streams. Stop it, or change the approach.</p>
+          <div class="panel"><div class="stage"><div class="at-rise ll">
+            <div class="vbox ui" role="img" aria-label="A Lift Lab recommendation box on its 2 by 2 grid"><span class="vbox__k"><i>3</i>Recommendation</span><b class="h4">Stop or change</b><div class="quad"><span><b>Scale</b><small>Big social, streams rose</small></span><span data-on><b>Stop or change</b><small>Big social, no clear rise</small></span><span><b>Boost</b><small>Small social, streams rose</small></span><span><b>Cut early</b><small>Small social, no clear rise</small></span></div></div>
+          </div></div></div>
+        </article>
+        <article class="card card--row card--open span-6">
+          <h3>Cut a weak campaign early</h3>
+          <p>Small reach and no clear rise. End it and keep the rest of the budget.</p>
+          <div class="panel"><div class="stage"><div class="at-rise ll">
+            <div class="vbox ui" role="img" aria-label="A Lift Lab recommendation box on its 2 by 2 grid"><span class="vbox__k"><i>3</i>Recommendation</span><b class="h4">Cut early</b><div class="quad"><span><b>Scale</b><small>Big social, streams rose</small></span><span><b>Stop or change</b><small>Big social, no clear rise</small></span><span><b>Boost</b><small>Small social, streams rose</small></span><span data-on><b>Cut early</b><small>Small social, no clear rise</small></span></div></div>
+          </div></div></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="chat" aria-labelledby="chat-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-5">
+          <h2 id="chat-h">Ask about a campaign in plain words</h2>
+          <p class="t-lead">The chat answers from the campaign's stored results. Press Reply on a verdict box to quote it in your question.</p>
+          <ul class="stack-3">
+            <li>Names the source of every figure</li>
+            <li>Says when the data is simulated</li>
+            <li>Never works out new numbers</li>
+          </ul>
+        </div>
+        <div class="frame frame--split span-6 start-7">
+          <div class="stage stage--fade-b"><div class="at-rise ll">
+            <div class="chatwin ui" role="img" aria-label="The Lift Lab chat panel answering a question about the conversion box, on simulated data">
+              <div class="chatwin__head"><b>Summer push</b></div>
+              <div class="chatwin__quote"><span class="meta">Replying to</span><br>Conversion: +850 streams a day, likely 300 to 1,400</div>
+              <span class="q">Why is the range so wide?</span>
+              <div class="a"><span>The campaign has run 7 of 14 days, so the analysis has few days after the start to compare. The range narrows as days are added.</span><span class="meta">Based on simulated demo data</span></div>
+              <div class="input"><span>Ask about this campaign</span><i></i></div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="questions" aria-labelledby="questions-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-4">
+          <h2 id="questions-h">Questions</h2>
+          <p class="muted">About the data, the creators and the verdict.</p>
+          <div class="consent ui ll" role="img" aria-label="The consent card a creator sees before logging in with TikTok, listing the fields Lift Lab reads">
+            <div class="consent__head"><img src="assets/icons/tiktok.svg" alt="" width="24" height="24"><b>What we read from your public videos</b></div>
+            <ul><li>Video description</li><li>Date posted</li><li>Views</li><li>Likes</li><li>Number of comments</li><li>Shares</li><li>Link to the video</li></ul>
+            <span class="consent__btn">Log in with TikTok</span>
+          </div>
+        </div>
+        <div class="span-6 start-7"><div class="faq">
+          <div class="faq__item"><h3>Is the demo data real?</h3><p>No. The demo runs on simulated data with a lift planted on purpose, so you can check the method finds it. Every simulated number says so.</p></div>
+          <div class="faq__item"><h3>Can it tell me what one TikTok earned?</h3><p>No. One clip's streams cannot be told apart from the rest, so Lift Lab reports the lift of the whole campaign, with a range.</p></div>
+          <div class="faq__item"><h3>Which countries does it cover?</h3><p>Romania only, from the daily chart streams of your song and its control songs.</p></div>
+          <div class="faq__item"><h3>What do creators share with us?</h3><p>They log in with TikTok once and agree to a read-only list: description, date, views, likes, comment count, shares and link of their public videos. They keep posting in the TikTok app.</p></div>
+          <div class="faq__item"><h3>When is the verdict ready?</h3><p>An intermediate verdict whenever you ask, from the data so far. The final one shows on its own when the campaign ends.</p></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h">Open the demo campaigns</h2><p class="t-lead">Two seeded campaigns, Summer push and Winter teaser, on simulated data.</p></div>
+        <a class="btn btn--primary" href="/login">Try the demo</a>
+      </div>
+      <p class="close__word" aria-hidden="true">Lift Lab</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>Lift Lab</a>
+          <p class="footer__lede">Campaign lift for record labels in Romania.</p>
+        </div>
+        <div class="span-2 start-7 footer__col"><h3>Product</h3><ul><li><a href="#dashboard">Dashboard</a></li><li><a href="#method">Method</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Results</h3><ul><li><a href="#verdicts">Verdicts</a></li><li><a href="#chat">Chat</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#questions">Questions</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Lift Lab</span>
+        <span>Product names and logos are trademarks of their owners</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+<script type="module" src="assets/diagrams/mount.js"></script>
+</body>
+</html>

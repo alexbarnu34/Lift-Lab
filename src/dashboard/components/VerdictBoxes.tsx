@@ -1,7 +1,10 @@
+"use client";
+
 import type { LiftRange, Situation, VerdictView } from "@/lib/contracts";
 import { SITUATION_TEXT } from "@/lib/domain/situation";
 import { SURPRISING_SITUATIONS, formatDate, formatInteger, formatSigned } from "./format";
 import { ReplyIcon } from "./icons";
+import { useCountUp } from "./motion";
 import { SourceTag } from "./SourceTag";
 
 interface VerdictBoxesProps {
@@ -68,6 +71,7 @@ export function VerdictBoxes({ verdict, onReply }: VerdictBoxesProps) {
   const situation = SITUATION_TEXT[verdict.situation];
   const isFinal = verdict.kind === "final";
   const conversionText = conversionSentence(lift);
+  const countedLift = useCountUp(lift.noClearEffect ? null : lift.extraStreamsPerDay);
 
   const quotes = {
     social: `Social size: ${verdict.socialSize}`,
@@ -101,7 +105,8 @@ export function VerdictBoxes({ verdict, onReply }: VerdictBoxesProps) {
             <p className="box__big">No clear effect</p>
           ) : (
             <p className="box__big">
-              <span className="num">{formatSigned(lift.extraStreamsPerDay)}</span>
+              <span className="num" aria-hidden="true">{formatSigned(countedLift ?? 0)}</span>
+              <span className="visually-hidden">{formatSigned(lift.extraStreamsPerDay)}</span>
               <span className="box__unit"> streams a day</span>
             </p>
           )}

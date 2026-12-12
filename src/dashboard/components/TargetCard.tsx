@@ -1,7 +1,10 @@
+"use client";
+
 import type { ReactElement } from "react";
 import type { TargetCard as TargetCardView, TargetMetric, TargetStatus } from "@/lib/contracts";
 import { METRIC_TEXT, TARGET_STATUS_TEXT, formatInteger } from "./format";
 import { PeopleGlyph, SoundGlyph, StreamsGlyph, ViewsGlyph } from "./icons";
+import { useCountUp, useEntered } from "./motion";
 import { SourceTag } from "./SourceTag";
 
 const METRIC_ICON: Record<TargetMetric, () => ReactElement> = {
@@ -26,9 +29,20 @@ function progressOf(target: TargetCardView): number {
   return Math.min(1, target.current.value / target.goal);
 }
 
+/** Goal-gradient: say how close the goal is, so the last stretch reads as reachable. */
+function distanceToGoal(target: TargetCardView, unit: string): string {
+  const value = target.current.value;
+  if (value === null) return "Waiting for the first data";
+  if (value >= target.goal) return "Goal reached";
+  const left = target.goal - value;
+  // "1 influencer to go", never "1 influencers": the units are all regular plurals.
+  return `${formatInteger(left)} ${left === 1 ? unit.replace(/s$/, "") : unit} to go`;
+}
+
 function ProgressRing({ target }: { target: TargetCardView }) {
   const Icon = METRIC_ICON[target.metric];
-  const progress = progressOf(target);
+  // Line draw: the ring starts empty and draws to its share of the goal once, on load.
+  const progress = useEntered() ? progressOf(target) : 0;
   return (
     <div className="target__visual" aria-hidden="true">
       <svg viewBox="0 0 72 72">
@@ -46,6 +60,7 @@ function ProgressRing({ target }: { target: TargetCardView }) {
 export function TargetCard({ target }: { target: TargetCardView }) {
   const text = METRIC_TEXT[target.metric];
   const value = target.current.value;
+  const counted = useCountUp(value);
   return (
     <article className="card target" aria-label={text.label}>
       <div className="target__top">
@@ -55,10 +70,14 @@ export function TargetCard({ target }: { target: TargetCardView }) {
       <div className="stack stack--tight">
         <h3 className="target__label">{text.label}<SourceTag source={target.current.source} /></h3>
         <p className="target__value" title={`Source: ${target.current.source}`}>
-          {value === null ? "No data" : formatInteger(value)}
+          <span aria-hidden="true">{counted === null ? "No data" : formatInteger(counted)}</span>
+          <span className="visually-hidden">{value === null ? "No data" : formatInteger(value)}</span>
         </p>
         <p className="target__goal">
           of <span className="num">{formatInteger(target.goal)}</span> {text.unit} goal
+        </p>
+        <p className={target.status === "completed" ? "target__to-go target__to-go--done" : "target__to-go"}>
+          {distanceToGoal(target, text.unit)}
         </p>
       </div>
     </article>
