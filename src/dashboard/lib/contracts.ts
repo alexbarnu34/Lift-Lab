@@ -121,6 +121,16 @@ export interface ChatRequest {
 }
 export interface ChatResponse { threadId: string; answer: string; usedSimulatedData: boolean }
 
+// ---------- chat history (Job 4: GET /api/chat/threads?campaignId=…, GET /api/chat/threads/[threadId]) ----------
+export interface ChatThreadSummary { id: string; title: string; createdAt: string; messageCount: number }
+export interface ChatMessageView {
+  role: "user" | "assistant";
+  content: string;
+  quotedVerdictBox: string | null;
+  createdAt: string;
+}
+export interface ChatThreadView { id: string; campaignId: string; title: string; createdAt: string; messages: ChatMessageView[] }
+
 /** Summary the chatbot gets as context. Built from stored results only: the model never computes numbers. */
 export interface CampaignSummaryForAI {
   campaign: { title: string; song: string; artist: string; start: string; durationDays: number; timeElapsedRatio: number };

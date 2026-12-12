@@ -4,7 +4,7 @@ import { requireSessionUser } from "@/lib/auth";
 import { toErrorResponse } from "@/lib/errors";
 import { createCampaignExplainer, ExplainerRefusedError } from "@/lib/ai/campaignExplainer";
 import { loadCampaignSummary } from "@/lib/ai/campaignSummary";
-import { ChatThreadNotFoundError, DatabaseChatHistory } from "@/lib/ai/chatHistory";
+import { DatabaseChatHistory } from "@/lib/ai/chatHistory";
 
 const MAX_MESSAGE_LENGTH = 2000;
 
@@ -34,10 +34,9 @@ export async function POST(request: Request) {
     });
     return NextResponse.json<ChatResponse>({ threadId, answer, usedSimulatedData: summary.sources.includes("simulated") });
   } catch (error) {
-    if (error instanceof ChatThreadNotFoundError) return errorResponse(error.message, 404);
     if (error instanceof ExplainerRefusedError) return errorResponse(error.message, 422);
     try {
-      return toErrorResponse(error); // Job 2's errors: not logged in, campaign not found
+      return toErrorResponse(error); // not logged in, campaign or chat thread not found
     } catch {
       console.error("POST /api/chat failed", error);
       return errorResponse("The assistant could not answer right now. Try again in a moment.", 502);
