@@ -307,19 +307,20 @@ class DatabaseWriter:
         method: str,
         id: str | None = None,
         computed_at: datetime | None = None,
+        positive_share: float | None = None,
     ) -> str:
         estimate_id = id or new_id()
         if computed_at is None:
             self._execute(
-                "INSERT INTO lift_estimate (id, campaign_id, extra_streams_per_day, low, high, method) "
-                "VALUES (%s, %s, %s, %s, %s, %s)",
-                (estimate_id, campaign_id, extra_streams_per_day, low, high, method),
+                "INSERT INTO lift_estimate (id, campaign_id, extra_streams_per_day, low, high, method, positive_share) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (estimate_id, campaign_id, extra_streams_per_day, low, high, method, positive_share),
             )
         else:
             self._execute(
-                "INSERT INTO lift_estimate (id, campaign_id, extra_streams_per_day, low, high, method, computed_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (estimate_id, campaign_id, extra_streams_per_day, low, high, method, computed_at),
+                "INSERT INTO lift_estimate (id, campaign_id, extra_streams_per_day, low, high, method, positive_share, "
+                "computed_at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (estimate_id, campaign_id, extra_streams_per_day, low, high, method, positive_share, computed_at),
             )
         return estimate_id
 
@@ -448,8 +449,9 @@ class DatabaseWriter:
         with self._connection.cursor() as cursor:
             cursor.executemany(
                 "INSERT INTO influencer_lift_share (id, campaign_id, influencer_id, lift_share, low, high, "
-                "lead_probability, converting_views_share, total_views, method, source, computed_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::data_source, %s)",
+                "lead_probability, confidence, city_lift_explained, converting_views_share, total_views, "
+                "method, source, computed_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::data_source, %s)",
                 [
                     (
                         new_id(),
@@ -459,6 +461,8 @@ class DatabaseWriter:
                         r.low,
                         r.high,
                         r.lead_probability,
+                        r.confidence,
+                        r.city_lift_explained,
                         r.converting_views_share,
                         r.total_views,
                         r.method,

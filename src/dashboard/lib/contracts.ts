@@ -88,6 +88,8 @@ export interface LiftRange {
   low: number;
   high: number;
   noClearEffect: boolean; // true when the range includes 0
+  /** 0..1 of the analysis's bootstrap resamples that show more streams than without the campaign. */
+  confidence?: number | null;
   source: DataSource;
 }
 export interface VerdictView {
@@ -187,6 +189,12 @@ export interface InfluencerAttribution {
   low: number;
   high: number;
   leadProbability: number;      // 0..1 of resamples where this influencer explains the most
+  role: AttributionRole;
+  /** 0..1 of resamples that give them the same role; the level is the rule applied to it. */
+  confidence: number;
+  confidenceLevel: ConfidenceLevel;
+  conversion: InfluencerConversion;
+  viewsShareOfCampaign: number; // 0..1 of all the campaign's city views
   convertingViewsShare: number; // 0..1 of their views seen in cities that converted
   totalViews: number;
   topCities: InfluencerCityReach[];
@@ -197,8 +205,15 @@ export interface InfluencerAttribution {
   source: DataSource;
 }
 
+export type AttributionRole = "led" | "helped" | "little";
+export type ConfidenceLevel = "high" | "medium" | "low";
+/** Did their views turn into city lift at least in proportion to how many views they brought? */
+export type InfluencerConversion = "converted" | "partly" | "empty";
+
 export interface CampaignAttributionView {
   method: string;
+  /** 0..1 R^2: how much of the differences in city lift the influencers' reach explains. */
+  cityLiftExplained: number;
   /** Set when one influencer leads in at least ATTRIBUTION_LEAD_THRESHOLD of the resamples. */
   leaderId: string | null;
   leadThreshold: number;

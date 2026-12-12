@@ -311,6 +311,9 @@ def _build_influencers(campaigns: list[CampaignRecord]) -> tuple[list[Influencer
         InfluencerRecord(stable_id("influencer-1"), "ana@example.test", "Ana (simulated)", "sim_open_id_1"),
         InfluencerRecord(stable_id("influencer-2"), "bogdan@example.test", "Bogdan (simulated)", "sim_open_id_2"),
         InfluencerRecord(stable_id("influencer-3"), "carla@example.test", None, None),  # invited, not joined
+        InfluencerRecord(stable_id("influencer-4"), "daria@example.test", "Daria (simulated)", "sim_open_id_4"),
+        InfluencerRecord(stable_id("influencer-5"), "emil@example.test", "Emil (simulated)", "sim_open_id_5"),
+        InfluencerRecord(stable_id("influencer-6"), "florin@example.test", "Florin (simulated)", "sim_open_id_6"),
     ]
     invites: list[InviteRecord] = []
     for campaign in campaigns:
@@ -337,20 +340,44 @@ _VIDEO_PLAN = [
     ("v3", 0, 0, date(2026, 11, 10), 4_500.0, {date(2026, 11, 14): 7.0}),
     ("v4", 1, 0, date(2026, 11, 29), 2_600.0, {date(2026, 12, 4): 7.0}),
     ("v5", 1, 1, date(2026, 11, 30), 2_200.0, {date(2026, 12, 4): 6.0}),
+    # Three more creators (MVP-17) without spikes, so the waves and the national verdicts stay as before.
+    ("v6", 0, 3, date(2026, 11, 4), 2_400.0, {}),
+    ("v7", 0, 4, date(2026, 11, 8), 2_600.0, {}),
+    ("v8", 0, 5, date(2026, 11, 5), 2_400.0, {}),
+    ("v9", 1, 3, date(2026, 12, 1), 550.0, {}),
+    ("v10", 1, 4, date(2026, 12, 2), 500.0, {}),
+    ("v11", 1, 5, date(2026, 12, 1), 550.0, {}),
 ]
 
 
-# The planted attribution story (MVP-17): Ana's audience is strong in Cluj and Timisoara, Bogdan's in
+# The planted attribution story (MVP-17): Ana's audience is strong in Cluj, Timisoara and Iasi, Bogdan's in
 # Cluj and Constanta but barely in Timisoara. Timisoara converts and Constanta does not, so the
-# cross-city attribution must credit Ana. Multipliers scale each city's typical TikTok share.
-_ANA_AUDIENCE = {"Cluj-Napoca": 1.7, "Timisoara": 2.6, "Constanta": 0.4}
-_BOGDAN_AUDIENCE = {"Cluj-Napoca": 1.7, "Timisoara": 0.12, "Constanta": 2.4}
+# cross-city attribution must credit Ana. Each other creator owns one telling city: Daria Milan (diaspora,
+# converts), Emil Craiova (converts, small), Florin Madrid (does not). Multipliers scale each city's
+# typical TikTok share.
+_ANA_AUDIENCE = {
+    "Cluj-Napoca": 1.7, "Timisoara": 2.6, "Iasi": 2.4, "Constanta": 0.4,
+    "Madrid": 0.2, "Milan": 0.4, "London": 0.7, "Craiova": 0.4,
+}
+_BOGDAN_AUDIENCE = {
+    "Cluj-Napoca": 1.7, "Timisoara": 0.12, "Iasi": 0.3, "Constanta": 2.4,
+    "Madrid": 0.2, "Milan": 0.4, "London": 0.7, "Craiova": 0.4,
+}
+_DARIA_AUDIENCE = {"London": 6.0, "Milan": 8.0, "Madrid": 1.0, "Bucharest": 0.5}
+_EMIL_AUDIENCE = {"Craiova": 12.0, "Bucharest": 1.0, "Cluj-Napoca": 0.3, "Timisoara": 0.3, "Iasi": 0.5}
+_FLORIN_AUDIENCE = {"Madrid": 16.0, "Constanta": 1.0, "Cluj-Napoca": 0.3, "Timisoara": 0.3}
 _AUDIENCE_BY_VIDEO = {
     "sim_video_v1": _ANA_AUDIENCE,
     "sim_video_v2": _BOGDAN_AUDIENCE,
     "sim_video_v3": _ANA_AUDIENCE,
     "sim_video_v4": _ANA_AUDIENCE,
     "sim_video_v5": _BOGDAN_AUDIENCE,
+    "sim_video_v6": _DARIA_AUDIENCE,
+    "sim_video_v7": _EMIL_AUDIENCE,
+    "sim_video_v8": _FLORIN_AUDIENCE,
+    "sim_video_v9": _DARIA_AUDIENCE,
+    "sim_video_v10": _EMIL_AUDIENCE,
+    "sim_video_v11": _FLORIN_AUDIENCE,
 }
 
 

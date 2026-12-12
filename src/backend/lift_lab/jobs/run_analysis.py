@@ -131,6 +131,7 @@ def save_lift_and_verdict(
         lift.high,
         lift.method,
         computed_at=computed_at,
+        positive_share=lift.positive_share,
     )
     writer.insert_verdict(
         campaign_id,

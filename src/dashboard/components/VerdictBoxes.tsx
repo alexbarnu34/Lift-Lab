@@ -23,6 +23,12 @@ const QUADRANT: { situation: Situation; social: string; streams: string }[] = [
 // Box 1's headline follows from the situation the analysis chose (big social = scale or stop_change).
 const BIG_SOCIAL: ReadonlySet<Situation> = new Set<Situation>(["scale", "stop_change"]);
 
+function formatConfidence(share: number): string {
+  if (share >= 0.995) return ">99%";
+  if (share <= 0.005) return "<1%";
+  return `${Math.round(share * 100)}%`;
+}
+
 function conversionSentence(lift: LiftRange): string {
   const range = `range ${formatSigned(lift.low)} to ${formatSigned(lift.high)} extra streams a day`;
   return lift.noClearEffect
@@ -116,6 +122,12 @@ export function VerdictBoxes({ verdict, onReply }: VerdictBoxesProps) {
               ? `The range ${formatSigned(lift.low)} to ${formatSigned(lift.high)} includes zero, so we can’t say the campaign moved streams.`
               : `Likely between ${formatInteger(lift.low)} and ${formatInteger(lift.high)} extra streams a day, compared with similar songs without a campaign.`}
           </p>
+          {lift.confidence != null && (
+            <p className="box__confidence">
+              <b>Confidence {formatConfidence(lift.confidence)}</b>
+              <span className="muted"> · share of 1,000 resamples where the song gained streams</span>
+            </p>
+          )}
         </article>
 
         <article className="card box" style={{ animationDelay: "120ms" }}>

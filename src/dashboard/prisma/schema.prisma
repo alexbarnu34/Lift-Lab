@@ -300,6 +300,7 @@ model LiftEstimate {
   low                Float
   high               Float
   method             String
+  positiveShare      Float?    @map("positive_share") /// 0..1 of bootstrap resamples with more streams; the verdict's confidence
   computedAt         DateTime  @default(now()) @map("computed_at")
   verdicts           Verdict[]
 
@@ -420,6 +421,8 @@ model InfluencerLiftShare {
   low                  Float
   high                 Float
   leadProbability      Float      @default(0) @map("lead_probability") /// 0..1 of resamples where they explain the most
+  confidence           Float      @default(0) /// 0..1 of resamples that give them the same role (led / helped / little)
+  cityLiftExplained    Float      @default(0) @map("city_lift_explained") /// R^2 across cities, same for the whole campaign
   convertingViewsShare Float      @map("converting_views_share") /// 0..1 of their views seen in converting cities
   totalViews           Int        @map("total_views")
   method               String

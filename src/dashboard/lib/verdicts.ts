@@ -27,6 +27,7 @@ export async function getLatestVerdict(ownerId: string, campaignId: string, kind
       low: lift.low,
       high: lift.high,
       noClearEffect: isNoClearEffect(lift.low, lift.high),
+      confidence: lift.positiveShare,
       source: await findStreamSource(campaign.songId, campaign.isSeeded),
     },
     situation: verdict.situation,

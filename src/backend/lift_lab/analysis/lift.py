@@ -24,6 +24,7 @@ class LiftResult:
     no_clear_effect: bool  # true when the range includes 0
     method: str = METHOD
     short_pre_period: bool = False  # US-01: fewer than 7 charted days before campaign start
+    positive_share: float | None = None  # 0..1 of bootstrap resamples with more streams than without the campaign
 
 
 def estimate_lift(
@@ -65,6 +66,7 @@ def estimate_lift(
         no_clear_effect=no_clear_effect,
         method=METHOD,
         short_pre_period=len(before) < RECOMMENDED_PRE_DAYS,
+        positive_share=round(float((boots > 0).mean()), 4),
     )
 
 

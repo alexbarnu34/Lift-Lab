@@ -1,9 +1,12 @@
 import type {
+  AttributionRole,
   CampaignAttributionView,
   CampaignGeoLiftView,
   CityDailyPoint,
   CityLiftSummary,
+  ConfidenceLevel,
   InfluencerAttribution,
+  InfluencerConversion,
 } from "@/lib/contracts";
 import { db } from "@/lib/db";
 import { NotFoundError } from "@/lib/errors";
@@ -19,7 +22,28 @@ export const ATTRIBUTION_LEAD_THRESHOLD = 0.8;
  */
 const MOSTLY_THEIRS = 0.5;
 const ABOVE_USUAL_SHARE = 0.2;
-const TOP_CITIES = 3;
+const TOP_CITIES = 5;
+/** Same cut as the analysis (attribution.py): below 10% of the city lift an influencer helped little. */
+const HELPED_SHARE = 0.1;
+
+function confidenceLevel(confidence: number): ConfidenceLevel {
+  if (confidence >= 0.8) return "high";
+  if (confidence >= 0.5) return "medium";
+  return "low";
+}
+
+/** Lift share against views share: 1 means their views turned into lift exactly in proportion. */
+function conversionOf(liftShare: number, viewsShare: number): InfluencerConversion {
+  const efficiency = viewsShare > 0 ? liftShare / viewsShare : 0;
+  if (efficiency >= 0.8) return "converted";
+  if (efficiency >= 0.15) return "partly";
+  return "empty";
+}
+
+function roleOf(index: number, liftShare: number): AttributionRole {
+  if (index === 0) return "led";
+  return liftShare >= HELPED_SHARE ? "helped" : "little";
+}
 
 function toIsoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
@@ -116,7 +140,7 @@ async function loadAttribution(
   }
 
   const campaignViews = [...cityTotals.values()].reduce((sum, v) => sum + v, 0);
-  const influencers: InfluencerAttribution[] = shares.map((share) => {
+  const influencers: InfluencerAttribution[] = shares.map((share, index) => {
     const own = [...(byInfluencer.get(share.influencerId) ?? new Map()).entries()].map(([city, entry]) => ({
       city,
       country: entry.country,
@@ -135,6 +159,11 @@ async function loadAttribution(
       low: share.low,
       high: share.high,
       leadProbability: share.leadProbability,
+      role: roleOf(index, share.liftShare),
+      confidence: share.confidence,
+      confidenceLevel: confidenceLevel(share.confidence),
+      conversion: conversionOf(share.liftShare, usualShare),
+      viewsShareOfCampaign: usualShare,
       convertingViewsShare: share.convertingViewsShare,
       totalViews: share.totalViews,
       topCities: own
@@ -156,6 +185,7 @@ async function loadAttribution(
   const leader = influencers.find((i) => i.leadProbability >= ATTRIBUTION_LEAD_THRESHOLD);
   return {
     method: shares[0].method,
+    cityLiftExplained: shares[0].cityLiftExplained,
     leaderId: leader?.influencerId ?? null,
     leadThreshold: ATTRIBUTION_LEAD_THRESHOLD,
     influencers,

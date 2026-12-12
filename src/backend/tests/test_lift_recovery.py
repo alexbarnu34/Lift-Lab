@@ -268,5 +268,8 @@ def test_demo_attribution_recovers_planted_ana_story():
     names = {p.id: p.email for p in dataset.influencers}
     leader = analysis.attribution[0]
     assert names[leader.influencer_id] == "ana@example.test"
-    assert leader.low > 0.3
+    assert leader.lead_probability >= 0.8
+    assert 0.5 < leader.city_lift_explained <= 1.0
+    florin = next(r for r in analysis.attribution if names[r.influencer_id] == "florin@example.test")
+    assert florin.lift_share < 0.05 and florin.confidence >= 0.8  # mostly empty views: "little" with high confidence
     assert all(r.source == "simulated" for r in analysis.attribution)
