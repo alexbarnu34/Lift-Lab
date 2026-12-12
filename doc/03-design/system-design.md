@@ -52,7 +52,7 @@ The TypeScript types in `lib/contracts.ts` are the contract between the screens 
 | Route | Method | Request | Response | Owner |
 | :--- | :--- | :--- | :--- | :--- |
 | `/api/auth/login` | POST | `LoginRequest` | `SessionUser` | Job 2 |
-| `/api/auth/logout` | POST | | | Job 2 |
+| `/api/auth/logout` | POST | | `{ ok: true }` | Job 2 |
 | `/api/campaigns` | GET | | `CampaignListItem[]` | Job 2 |
 | `/api/campaigns` | POST | `CreateCampaignRequest` | `CreateCampaignResponse` | Job 2 |
 | `/api/campaigns/[id]` | GET | | `CampaignDetail` | Job 2 |
