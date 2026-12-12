@@ -113,6 +113,10 @@
   .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
   .app .side { height: 100%; padding: 20px 16px; display: grid; align-content: start; gap: 12px; background: #f3e6d8; font-size: 13px; }
   .app .side__brand { display: flex; align-items: center; gap: 8px; font: 400 18px/1 var(--font-display); }
+  /* The team's LiftLab wordmark (logo.png, white on transparent) as a mask, in the text colour of where it sits. */
+  .ll-logo { display: inline-block; width: 132px; aspect-ratio: 776 / 160; background: currentColor;
+    -webkit-mask: url("/logo.png") left center / contain no-repeat; mask: url("/logo.png") left center / contain no-repeat; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   .app .side__brand i { width: 14px; height: 14px; border-radius: 50%; border: 4px solid var(--ll-terra); }
   .app .side__new { height: 36px; border-radius: 8px; background: var(--ll-terra); color: #fffcf8; display: grid; place-items: center; font-weight: 500; }
   .app .side__camp { padding: 8px 10px; border-radius: 8px; display: grid; gap: 2px; }
@@ -195,7 +199,7 @@
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Skip to content</a>
-    <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>Lift Lab</a>
+    <a class="nav__logo" href="#top"><span class="ll-logo" aria-hidden="true"></span><span class="visually-hidden">Lift Lab</span></a>
     <nav class="nav__links" aria-label="Main">
       <div class="nav__item"><a class="nav__link" href="#dashboard">Dashboard</a></div>
       <div class="nav__item"><a class="nav__link" href="#method">Method</a></div>
@@ -455,7 +459,7 @@
     <div class="closing__links">
       <div class="grid">
         <div class="span-4 stack-4">
-          <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>Lift Lab</a>
+          <a class="nav__logo" href="#top"><span class="ll-logo" aria-hidden="true"></span><span class="visually-hidden">Lift Lab</span></a>
           <p class="footer__lede">Campaign lift for record labels in Romania.</p>
         </div>
         <div class="span-2 start-7 footer__col"><h3>Product</h3><ul><li><a href="#dashboard">Dashboard</a></li><li><a href="#method">Method</a></li></ul></div>
