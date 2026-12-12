@@ -6,17 +6,26 @@ import type { CampaignDashboard, ChatThreadSummary } from "@/lib/contracts";
 import { getChatThreads, getDashboard } from "@/lib/api";
 import { CampaignHeader } from "@/components/CampaignHeader";
 import { formatShortDate, stripSimulatedMarks } from "@/components/format";
+import { cachedChats, cachedDashboard, rememberChats, rememberDashboard } from "@/components/campaignCache";
 
 /** The campaign's saved chats (MVP-13 chat history), full width; each one reopens in the chat panel on the overview. */
 export default function CampaignChatsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [dashboard, setDashboard] = useState<CampaignDashboard | null>(null);
-  const [threads, setThreads] = useState<ChatThreadSummary[] | null>(null);
+  const [dashboard, setDashboard] = useState<CampaignDashboard | null>(() => cachedDashboard(id) ?? null);
+  const [threads, setThreads] = useState<ChatThreadSummary[] | null>(() => cachedChats(id) ?? null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    getDashboard(id).then((found) => setDashboard(stripSimulatedMarks(found))).catch(() => setFailed(true));
-    getChatThreads(id).then(setThreads).catch(() => setFailed(true));
+    getDashboard(id)
+      .then((found) => {
+        const clean = stripSimulatedMarks(found);
+        rememberDashboard(id, clean);
+        setDashboard(clean);
+      })
+      .catch(() => { if (!cachedDashboard(id)) setFailed(true); });
+    getChatThreads(id)
+      .then((list) => { rememberChats(id, list); setThreads(list); })
+      .catch(() => { if (!cachedChats(id)) setFailed(true); });
   }, [id]);
 
   const open = (threadId: string) => `/campaigns/${id}?chat=${threadId}`;
@@ -25,7 +34,7 @@ export default function CampaignChatsPage({ params }: { params: Promise<{ id: st
     <div className="dash" data-chat="closed">
       <div className="dash__content">
         <div className="dash__inner">
-          <CampaignHeader campaign={dashboard?.campaign} current="chats" />
+          <CampaignHeader campaignId={id} campaign={dashboard?.campaign} current="chats" />
 
           <section className="section" aria-labelledby="chats-heading">
             <div className="section__head">
@@ -33,7 +42,7 @@ export default function CampaignChatsPage({ params }: { params: Promise<{ id: st
               <Link href={open("new")} className="btn btn--primary btn--small">New chat</Link>
             </div>
             {failed && <p className="banner" role="alert">The chats could not load. Refresh the page.</p>}
-            {!failed && threads === null && <div className="skeleton" style={{ height: 160 }} aria-busy="true" />}
+            {!failed && threads === null && <div className="card skel-table" aria-busy="true" aria-label="Loading the chats">{[0, 1, 2].map((key) => <div key={key} className="skel-row skel-row--chat"><span className="skeleton skeleton--line" style={{ width: `${60 - key * 12}%` }} /><span className="skeleton skeleton--line" /></div>)}</div>}
             {threads?.length === 0 && (
               <div className="empty">
                 <p>No chats yet. Ask a question about the results and it is kept here.</p>

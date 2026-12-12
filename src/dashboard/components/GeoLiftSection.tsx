@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CityDailyPoint, CityLiftSummary } from "@/lib/contracts";
 import { AttributionPanel } from "./AttributionPanel";
+import { GeoSkeleton } from "./Skeletons";
 import { SourceTag } from "./SourceTag";
 import { formatCompact, formatInteger, formatShortDate, formatSigned } from "./format";
 import type { GeoLiftState } from "./useGeoLift";
@@ -33,7 +34,7 @@ export function GeoLiftSection({ state, onRetry }: { state: GeoLiftState; onRetr
         )}
       </div>
 
-      {state.kind === "loading" && <div className="skeleton geo-skeleton" aria-busy="true" aria-label="Loading the city data" />}
+      {state.kind === "loading" && <GeoSkeleton />}
 
       {state.kind === "error" && (
         <div className="card geo-error">

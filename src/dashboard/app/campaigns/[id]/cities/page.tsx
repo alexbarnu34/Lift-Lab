@@ -7,19 +7,26 @@ import { getDashboard } from "@/lib/api";
 import { CampaignHeader } from "@/components/CampaignHeader";
 import { GeoLiftSection } from "@/components/GeoLiftSection";
 import { stripSimulatedMarks } from "@/components/format";
+import { cachedDashboard, rememberDashboard } from "@/components/campaignCache";
 import { useGeoLift } from "@/components/useGeoLift";
 
 /** City Geo-Lift and creator attribution (MVP-16, MVP-17) on their own page, so the overview stays short. */
 export default function CampaignCitiesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [dashboard, setDashboard] = useState<CampaignDashboard | null>(null);
+  const [dashboard, setDashboard] = useState<CampaignDashboard | null>(() => cachedDashboard(id) ?? null);
   const [loadError, setLoadError] = useState(false);
   const geoLift = useGeoLift(id);
 
   useEffect(() => {
-    setDashboard(null);
+    setDashboard(cachedDashboard(id) ?? null);
     setLoadError(false);
-    getDashboard(id).then((found) => setDashboard(stripSimulatedMarks(found))).catch(() => setLoadError(true));
+    getDashboard(id)
+      .then((found) => {
+        const clean = stripSimulatedMarks(found);
+        rememberDashboard(id, clean);
+        setDashboard(clean);
+      })
+      .catch(() => { if (!cachedDashboard(id)) setLoadError(true); });
   }, [id]);
 
   if (loadError) {
@@ -39,7 +46,7 @@ export default function CampaignCitiesPage({ params }: { params: Promise<{ id: s
     <div className="dash" data-chat="closed">
       <div className="dash__content">
         <div className="dash__inner">
-          <CampaignHeader campaign={campaign} current="cities" />
+          <CampaignHeader campaignId={id} campaign={campaign} current="cities" />
 
           {geoLift.state.kind === "hidden" ? (
             <div className="empty">

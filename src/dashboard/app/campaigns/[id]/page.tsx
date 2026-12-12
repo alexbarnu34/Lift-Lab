@@ -6,6 +6,8 @@ import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contract
 import { getDashboard, getVerdict } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
 import { CampaignHeader } from "@/components/CampaignHeader";
+import { RowsSkeleton, TargetsSkeleton } from "@/components/Skeletons";
+import { cachedDashboard, cachedVerdict, rememberDashboard, rememberVerdict } from "@/components/campaignCache";
 import { stripSimulatedMarks } from "@/components/format";
 import { useGeoLift } from "@/components/useGeoLift";
 import { InfluencerList } from "@/components/InfluencerList";
@@ -31,22 +33,24 @@ const NO_VERDICT_YET: Record<VerdictKind, string> = {
 };
 
 function DashboardSkeleton() {
-  // Same blocks and heights as the loaded page, so nothing jumps when the data lands.
+  // Same sections as the loaded page: target cards, then the influencer table.
   return (
-    <div className="dash__content" aria-busy="true">
-      <div className="dash__inner">
-        <div className="skeleton" style={{ height: 76 }} />
-        <div className="skeleton" style={{ height: 160 }} />
-        <div className="skeleton" style={{ height: 230 }} />
-        <div className="skeleton" style={{ height: 96 }} />
-      </div>
-    </div>
+    <>
+      <section className="section" aria-busy="true" aria-label="Loading the campaign">
+        <span className="skeleton skeleton--line" style={{ width: 120, height: 20 }} />
+        <TargetsSkeleton />
+      </section>
+      <section className="section" aria-hidden="true">
+        <span className="skeleton skeleton--line" style={{ width: 140, height: 20 }} />
+        <RowsSkeleton rows={5} />
+      </section>
+    </>
   );
 }
 
 export default function CampaignDashboardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const [dashboard, setDashboard] = useState<CampaignDashboard | null>(null);
+  const [dashboard, setDashboard] = useState<CampaignDashboard | null>(() => cachedDashboard(id) ?? null);
   const [loadError, setLoadError] = useState(false);
   const [verdict, setVerdict] = useState<VerdictState>({ kind: "none" });
   const [chatOpen, setChatOpen] = useState(false);
@@ -81,20 +85,32 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
   }
 
   useEffect(() => {
-    setDashboard(null);
+    // Shown at once from this tab's cache when the campaign was opened before, then refreshed.
+    setDashboard(cachedDashboard(id) ?? null);
     setLoadError(false);
     setVerdict({ kind: "none" });
-    getDashboard(id).then((found) => setDashboard(stripSimulatedMarks(found))).catch(() => setLoadError(true));
+    getDashboard(id)
+      .then((found) => {
+        const clean = stripSimulatedMarks(found);
+        rememberDashboard(id, clean);
+        setDashboard(clean);
+      })
+      .catch(() => { if (!cachedDashboard(id)) setLoadError(true); });
   }, [id]);
 
   function loadVerdict(kind: VerdictKind) {
     // Staging: a verdict asked for with the button is brought into view; the automatic final one is not.
     scrollToVerdict.current = kind === "intermediate";
-    setVerdict({ kind: "loading" });
+    const seen = cachedVerdict(id, kind);
+    setVerdict(seen ? { kind: "shown", verdict: seen } : { kind: "loading" });
     getVerdict(id, kind)
-      .then((found) => setVerdict({ kind: "shown", verdict: stripSimulatedMarks(found) }))
+      .then((found) => {
+        const clean = stripSimulatedMarks(found);
+        rememberVerdict(id, kind, clean);
+        setVerdict({ kind: "shown", verdict: clean });
+      })
       .catch((error) =>
-        setVerdict({
+        seen ? undefined : setVerdict({
           kind: "error",
           message: isNotFound(error) ? NO_VERDICT_YET[kind] : "The verdict could not load. Try again in a few seconds.",
         }),
@@ -145,11 +161,18 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
 
   return (
     <div className="dash" data-chat={chatOpen ? "open" : "closed"}>
-      {!dashboard || !campaign ? <DashboardSkeleton /> : (
+      {!dashboard || !campaign ? (
+        <div className="dash__content">
+          <div className="dash__inner">
+            <CampaignHeader campaignId={id} campaign={undefined} current="overview" />
+            <DashboardSkeleton />
+          </div>
+        </div>
+      ) : (
         <div className="dash__content">
           <div className="dash__inner">
             <CampaignHeader
-              campaign={campaign} current="overview"
+              campaignId={id} campaign={campaign} current="overview"
               actions={
                 <button
                   type="button" className="btn btn--secondary" aria-expanded={chatOpen} aria-controls="campaign-chat"

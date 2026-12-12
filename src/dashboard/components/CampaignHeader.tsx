@@ -3,7 +3,8 @@ import type { CampaignDashboard } from "@/lib/contracts";
 import { CampaignTabs, type CampaignTab } from "./CampaignTabs";
 
 /** The campaign's name (its phase shows only in the sidebar), its song, and the tabs between its pages. */
-export function CampaignHeader({ campaign, current, actions }: {
+export function CampaignHeader({ campaignId, campaign, current, actions }: {
+  campaignId: string;
   campaign: CampaignDashboard["campaign"] | undefined;
   current: CampaignTab;
   actions?: ReactNode;
@@ -18,12 +19,14 @@ export function CampaignHeader({ campaign, current, actions }: {
               <span className="dot" aria-hidden="true" />
               <span className="mono">{campaign.hashtag}</span>
             </p>
-          ) : <div className="skeleton" style={{ height: 20, width: 260 }} />}
-          <h1>{campaign?.title ?? "Campaign"}</h1>
+          ) : <span className="skeleton skeleton--line" style={{ width: 260 }} />}
+          {campaign ? <h1>{campaign.title}</h1> : (
+            <h1 className="skeleton skeleton--title" aria-busy="true"><span className="visually-hidden">Loading the campaign</span></h1>
+          )}
         </div>
         {actions && <div className="dash-head__actions">{actions}</div>}
       </header>
-      {campaign && <CampaignTabs campaignId={campaign.id} current={current} />}
+      <CampaignTabs campaignId={campaignId} current={current} />
     </>
   );
 }
