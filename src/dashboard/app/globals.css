@@ -1,0 +1,9 @@
+/* TODO(Job1): design lead replaces this with the real styling. */
+body { font-family: system-ui, sans-serif; margin: 0; }
+.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.shell aside { padding: 1rem; border-right: 1px solid #ccc; }
+.dashboard { display: grid; grid-template-columns: 1fr auto; gap: 1rem; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+.boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.card, .box { border: 1px solid #ccc; padding: 0.75rem; }
+.simulated-tag { font-size: 0.75em; background: #fe9; padding: 0 0.3em; margin-left: 0.3em; }

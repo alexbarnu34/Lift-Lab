@@ -1,0 +1,342 @@
+// Lift Lab database schema. CODE FIRST: this file is the single source of truth.
+// Owner: Job 2 (Platform). Only Job 2 edits this file and runs migrations (see doc/04-team/work-split.md).
+// Tables and columns are snake_case (@@map / @map) so the Python backend can write plain SQL.
+// Data model: CLAUDE.md "Data model" and doc/00-discovery/decision-log.md (MVP-13, MVP-15).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- enums ----------
+
+enum DataSource {
+  kworb
+  chartex
+  tiktok
+  simulated
+
+  @@map("data_source")
+}
+
+enum Platform {
+  tiktok
+  instagram
+
+  @@map("platform")
+}
+
+enum TargetMetric {
+  influencers_joined
+  campaign_views
+  sound_creates
+  extra_streams
+
+  @@map("target_metric")
+}
+
+enum InviteStatus {
+  invited
+  joined
+
+  @@map("invite_status")
+}
+
+enum LinkMethod {
+  hashtag
+  manual
+
+  @@map("link_method")
+}
+
+enum TimingResult {
+  followed
+  came_first
+  no_change
+
+  @@map("timing_result")
+}
+
+enum VerdictKind {
+  intermediate
+  final
+
+  @@map("verdict_kind")
+}
+
+enum Situation {
+  boost
+  stop_change
+  scale
+  cut
+
+  @@map("situation")
+}
+
+enum ChatRole {
+  user
+  assistant
+
+  @@map("chat_role")
+}
+
+// ---------- label side ----------
+
+model LabelUser {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  labelName    String     @map("label_name")
+  campaigns    Campaign[]
+
+  @@map("label_user")
+}
+
+model Song {
+  id               String            @id @default(cuid())
+  title            String
+  artist           String
+  spotifyId        String?           @map("spotify_id")
+  chartexSoundId   String?           @map("chartex_sound_id")
+  campaigns        Campaign[]
+  controlFor       ControlSong[]
+  dailyStreams     DailyStream[]
+  dailySoundUsages DailySoundUsage[]
+
+  @@map("song")
+}
+
+model Campaign {
+  id            String               @id @default(cuid())
+  ownerId       String               @map("owner_id")
+  owner         LabelUser            @relation(fields: [ownerId], references: [id])
+  songId        String               @map("song_id")
+  song          Song                 @relation(fields: [songId], references: [id])
+  title         String
+  hashtag       String               @unique
+  start         DateTime             @db.Date
+  durationDays  Int                  @map("duration_days")
+  isSeeded      Boolean              @default(false) @map("is_seeded")
+  createdAt     DateTime             @default(now()) @map("created_at")
+  targets       CampaignTarget[]
+  influencers   CampaignInfluencer[]
+  videos        Video[]
+  controlSongs  ControlSong[]
+  waves         Wave[]
+  liftEstimates LiftEstimate[]
+  verdicts      Verdict[]
+  chatThreads   ChatThread[]
+
+  @@map("campaign")
+}
+
+/// Status (not started | in progress | completed) is calculated from goal + current value, never stored.
+model CampaignTarget {
+  id         String       @id @default(cuid())
+  campaignId String       @map("campaign_id")
+  campaign   Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  metric     TargetMetric
+  goal       Float
+
+  @@unique([campaignId, metric])
+  @@map("campaign_target")
+}
+
+// ---------- influencer side ----------
+
+/// Personal data: keep only what the invite and the TikTok link need (MVP-12).
+model Influencer {
+  id           String               @id @default(cuid())
+  tiktokOpenId String?              @unique @map("tiktok_open_id")
+  email        String               @unique
+  displayName  String?              @map("display_name") /// only with consent
+  campaigns    CampaignInfluencer[]
+  videos       Video[]
+
+  @@map("influencer")
+}
+
+/// Join table Campaign n <-> m Influencer. The invite status belongs to the pair, not to the person.
+model CampaignInfluencer {
+  campaignId   String       @map("campaign_id")
+  campaign     Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  influencerId String       @map("influencer_id")
+  influencer   Influencer   @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  status       InviteStatus @default(invited)
+  inviteToken  String       @unique @map("invite_token")
+  invitedAt    DateTime     @default(now()) @map("invited_at")
+  joinedAt     DateTime?    @map("joined_at")
+
+  @@id([campaignId, influencerId])
+  @@map("campaign_influencer")
+}
+
+model Video {
+  id            String          @id @default(cuid())
+  tiktokVideoId String          @unique @map("tiktok_video_id")
+  influencerId  String          @map("influencer_id")
+  influencer    Influencer      @relation(fields: [influencerId], references: [id], onDelete: Cascade)
+  campaignId    String          @map("campaign_id")
+  campaign      Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  postedAt      DateTime        @map("posted_at")
+  shareUrl      String          @map("share_url")
+  description   String
+  linkedBy      LinkMethod      @map("linked_by")
+  source        DataSource
+  snapshots     VideoSnapshot[]
+  anomalies     Anomaly[]
+
+  @@map("video")
+}
+
+/// TikTok gives lifetime totals; growth = difference between snapshots.
+model VideoSnapshot {
+  id         String     @id @default(cuid())
+  videoId    String     @map("video_id")
+  video      Video      @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  capturedAt DateTime   @map("captured_at")
+  views      Int
+  likes      Int
+  comments   Int
+  shares     Int
+  source     DataSource
+
+  @@index([videoId, capturedAt])
+  @@map("video_snapshot")
+}
+
+// ---------- measurement ----------
+
+/// A spike on ONE video. Never carries a stream number (DR-01).
+model Anomaly {
+  id               String   @id @default(cuid())
+  videoId          String   @map("video_id")
+  video            Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  waveId           String?  @map("wave_id")
+  wave             Wave?    @relation(fields: [waveId], references: [id], onDelete: SetNull)
+  detectedAt       DateTime @map("detected_at")
+  timesAboveNormal Float    @map("times_above_normal")
+
+  @@map("anomaly")
+}
+
+/// Anomalies of a campaign's videos that fall on the same 1-2 days, at song level.
+model Wave {
+  id          String       @id @default(cuid())
+  campaignId  String       @map("campaign_id")
+  campaign    Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  date        DateTime     @db.Date
+  size        Float
+  anomalies   Anomaly[]
+  timingCheck TimingCheck?
+
+  @@map("wave")
+}
+
+/// Streams in the 3 days after the wave vs the 3 days before.
+model TimingCheck {
+  id     String       @id @default(cuid())
+  waveId String       @unique @map("wave_id")
+  wave   Wave         @relation(fields: [waveId], references: [id], onDelete: Cascade)
+  result TimingResult
+
+  @@map("timing_check")
+}
+
+/// Romania daily streams. A day off the chart has NO row (missing, never zero).
+model DailyStream {
+  songId  String     @map("song_id")
+  song    Song       @relation(fields: [songId], references: [id], onDelete: Cascade)
+  date    DateTime   @db.Date
+  streams Int
+  rank    Int?
+  source  DataSource
+
+  @@id([songId, date])
+  @@map("daily_stream")
+}
+
+/// Sound-level usage only (no usernames, no profiles).
+model DailySoundUsage {
+  songId   String     @map("song_id")
+  song     Song       @relation(fields: [songId], references: [id], onDelete: Cascade)
+  date     DateTime   @db.Date
+  platform Platform
+  creates  Int
+  views    Int?
+  source   DataSource
+
+  @@id([songId, date, platform])
+  @@map("daily_sound_usage")
+}
+
+model ControlSong {
+  campaignId String   @map("campaign_id")
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  songId     String   @map("song_id")
+  song       Song     @relation(fields: [songId], references: [id])
+  reason     String
+  isWeak     Boolean  @default(false) @map("is_weak")
+
+  @@id([campaignId, songId])
+  @@map("control_song")
+}
+
+/// Campaign song vs control songs, difference-in-differences on log streams, bootstrap range.
+model LiftEstimate {
+  id                 String    @id @default(cuid())
+  campaignId         String    @map("campaign_id")
+  campaign           Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  extraStreamsPerDay Float     @map("extra_streams_per_day")
+  low                Float
+  high               Float
+  method             String
+  computedAt         DateTime  @default(now()) @map("computed_at")
+  verdicts           Verdict[]
+
+  @@map("lift_estimate")
+}
+
+model Verdict {
+  id             String       @id @default(cuid())
+  campaignId     String       @map("campaign_id")
+  campaign       Campaign     @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  liftEstimateId String       @map("lift_estimate_id")
+  liftEstimate   LiftEstimate @relation(fields: [liftEstimateId], references: [id], onDelete: Cascade)
+  kind           VerdictKind
+  situation      Situation
+  socialSize     String       @map("social_size") /// verdict box 1, one sentence
+  reason         String /// verdict box 3, one sentence
+  computedAt     DateTime     @default(now()) @map("computed_at")
+
+  @@map("verdict")
+}
+
+// ---------- chatbot ----------
+
+model ChatThread {
+  id         String        @id @default(cuid())
+  campaignId String        @map("campaign_id")
+  campaign   Campaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  title      String
+  createdAt  DateTime      @default(now()) @map("created_at")
+  messages   ChatMessage[]
+
+  @@map("chat_thread")
+}
+
+model ChatMessage {
+  id               String     @id @default(cuid())
+  threadId         String     @map("thread_id")
+  thread           ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  role             ChatRole
+  content          String
+  quotedVerdictBox String?    @map("quoted_verdict_box")
+  createdAt        DateTime   @default(now()) @map("created_at")
+
+  @@map("chat_message")
+}
