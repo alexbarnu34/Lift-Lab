@@ -6,87 +6,40 @@ import {
   FakeCampaignExplainer,
   type ExplanationRequest,
 } from "../lib/ai/campaignExplainer";
-import { buildCampaignSummary, type SummaryRows } from "../lib/ai/campaignSummary";
-import { simulated_summary } from "../lib/mock/fixtures";
+import { toCampaignSummary } from "../lib/ai/campaignSummary";
+import { simulated_dashboard, simulated_summary, simulated_verdict } from "../lib/mock/fixtures";
 
-function seededRows(overrides: Partial<SummaryRows> = {}): SummaryRows {
-  return {
-    campaign: { title: "Demo A", start: new Date("2026-10-21T00:00:00Z"), durationDays: 21, isSeeded: true },
-    song: { title: "Song A", artist: "Artist A" },
-    targets: [
-      { metric: "extra_streams", goal: 50000 },
-      { metric: "influencers_joined", goal: 3 },
-      { metric: "sound_creates", goal: 2000 },
-      { metric: "campaign_views", goal: 500000 },
-    ],
-    inviteStatuses: ["joined", "joined", "invited"],
-    latestSnapshots: [{ views: 1000, source: "simulated" }, { views: 500, source: "simulated" }, null],
-    soundCreates: [{ creates: 10, source: "simulated" }, { creates: 5, source: "simulated" }],
-    streamSources: ["simulated"],
-    waves: [{ date: new Date("2026-10-27T00:00:00Z"), size: 3, timing: "followed" }],
-    latestLift: { extraStreamsPerDay: 2110.4, low: 1831.5, high: 2404.8 },
-    verdict: null,
-    asOf: new Date("2026-11-19T00:00:00Z"),
-    ...overrides,
-  };
-}
-
-test("summary: target values come from stored rows, in the fixed metric order", () => {
-  const summary = buildCampaignSummary(seededRows());
-  assert.deepEqual(
-    summary.targets.map((t) => [t.metric, t.current.value, t.status]),
-    [
-      ["influencers_joined", 2, "in_progress"],
-      ["campaign_views", 1500, "in_progress"],
-      ["sound_creates", 15, "in_progress"],
-      ["extra_streams", Math.round(2110.4 * 21), "in_progress"],
-    ],
-  );
-  assert.deepEqual(summary.influencers, { joined: 2, invited: 1, videos: 3 });
-  assert.equal(summary.campaign.timeElapsedRatio, 1);
-  assert.deepEqual(summary.waves, [{ date: "2026-10-27", size: 3, timing: "followed" }]);
+test("summary repeats the dashboard's targets and waves unchanged", () => {
+  const summary = toCampaignSummary(simulated_dashboard, simulated_verdict);
+  assert.deepEqual(summary.targets, simulated_dashboard.targets);
+  assert.deepEqual(summary.waves, simulated_dashboard.waves);
+  assert.equal(summary.campaign.title, simulated_dashboard.campaign.title);
+  assert.equal(summary.campaign.start, simulated_dashboard.campaign.start.slice(0, 10));
 });
 
-test("summary: seeded data is labelled simulated everywhere", () => {
-  const summary = buildCampaignSummary(seededRows());
-  assert.deepEqual(summary.sources, ["simulated"]);
-  assert.ok(summary.targets.every((t) => t.current.source === "simulated"));
-  assert.equal(summary.lift?.source, "simulated");
+test("summary counts influencers and their videos from the dashboard rows", () => {
+  const summary = toCampaignSummary(simulated_dashboard, simulated_verdict);
+  const joined = simulated_dashboard.influencers.filter((row) => row.status === "joined").length;
+  const videos = simulated_dashboard.influencers.reduce((total, row) => total + row.videos.length, 0);
+  assert.deepEqual(summary.influencers, { joined, invited: simulated_dashboard.influencers.length - joined, videos });
 });
 
-test("summary: missing data stays null (never a guessed zero)", () => {
-  const summary = buildCampaignSummary(seededRows({ latestSnapshots: [null], soundCreates: [], latestLift: null }));
-  const byMetric = Object.fromEntries(summary.targets.map((t) => [t.metric, t]));
-  assert.equal(byMetric.campaign_views.current.value, null);
-  assert.equal(byMetric.campaign_views.status, "not_started");
-  assert.equal(byMetric.sound_creates.current.value, null);
-  assert.equal(byMetric.extra_streams.current.value, null);
+test("summary lift comes from the verdict, in whole streams, and keeps its source", () => {
+  const verdict = { ...simulated_verdict, conversion: { ...simulated_verdict.conversion, extraStreamsPerDay: 2110.29, low: 1831.5, high: 2404.8 } };
+  const summary = toCampaignSummary(simulated_dashboard, verdict);
+  assert.deepEqual(summary.lift, { extraStreamsPerDay: 2110, low: 1832, high: 2405, noClearEffect: false, source: "simulated" });
+  assert.deepEqual(summary.verdict?.conversion, summary.lift);
+  assert.equal(summary.verdict?.recommendation, simulated_verdict.recommendation);
+});
+
+test("no stored verdict means no lift (never a guessed number)", () => {
+  const summary = toCampaignSummary(simulated_dashboard, null);
   assert.equal(summary.lift, null);
+  assert.equal(summary.verdict, null);
 });
 
-test("summary: a range that includes 0 is 'no clear effect'", () => {
-  const summary = buildCampaignSummary(seededRows({ latestLift: { extraStreamsPerDay: 40, low: -100, high: 180 } }));
-  assert.equal(summary.lift?.noClearEffect, true);
-});
-
-test("summary: the verdict boxes carry their own lift", () => {
-  const summary = buildCampaignSummary(
-    seededRows({
-      verdict: {
-        kind: "final",
-        computedAt: new Date("2026-11-19T00:00:00Z"),
-        socialSize: "Big reach.",
-        situation: "scale",
-        reason: "Repeat it bigger.",
-        lift: { extraStreamsPerDay: 2000, low: 1800, high: 2400 },
-      },
-    }),
-  );
-  assert.equal(summary.verdict?.situation, "scale");
-  assert.equal(summary.verdict?.recommendation, "Repeat it bigger.");
-  assert.deepEqual(summary.verdict?.conversion, {
-    extraStreamsPerDay: 2000, low: 1800, high: 2400, noClearEffect: false, source: "simulated",
-  });
+test("simulated sources are listed so the chatbot says the data is simulated", () => {
+  assert.deepEqual(toCampaignSummary(simulated_dashboard, simulated_verdict).sources, ["simulated"]);
 });
 
 const request: ExplanationRequest = {
