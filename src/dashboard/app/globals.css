@@ -1,9 +1,9 @@
 /*
  * Lift Lab design system (Job 1). One system for every screen.
- * Brand colours (user, 2026-12-12): cream #ece6dc (main, the ground), ink #050505 (text, completed states),
- *   orchid pink #e65bc4 (actions, logo, icons, progress). Pink is a fill, not text: on cream it is only 2.5:1,
- *   so buttons carry ink text on pink and pink words use a deeper step (#9e2582, 5.6:1).
- * From the design skill (tasteskill 2.5): type "funnel", radius "soft", buttons "solid", mark "ring".
+ * Look (user, 2026-12-12, "in this genre"): an editorial, quiet studio feel. Dusty rose-taupe ground #d9c9bd,
+ *   deep maroon-brown ink #5a1f0e for text, actions and marks, a muted taupe #a88a7a for soft fills;
+ *   Roboto for everything (user's choice), small uppercase spaced labels,
+ *   near-square corners and thin rules. No gradients, no shadows beyond the chat drawer.
  * Spacing scale 4..128. Motion: hover 150ms in / 120ms out, press 90ms, transitions (interruptible) on
  * transform and opacity, nothing moves on scroll.
  */
@@ -11,37 +11,37 @@
 /* ---------- tokens ---------- */
 :root {
   color-scheme: light;
-  --brand-cream: #ece6dc;
-  --brand-ink: #050505;
-  --brand-pink: #e65bc4;
-  --brand-pink-text: #9e2582;
+  --brand-rose: #d9c9bd;     /* the ground */
+  --brand-maroon: #5a1f0e;   /* ink and action: 9:1 on the ground */
+  --brand-taupe: #a88a7a;    /* soft fills, icon tiles */
+  --brand-paper: #f3ebe4;    /* text on maroon */
 
   /* The old role names stay so every rule keeps its meaning: soft fill, flag colour, data colour. */
-  --brand-sand: color-mix(in srgb, var(--brand-pink) 22%, var(--card));
-  --brand-terracotta: var(--brand-pink-text);
-  --brand-cobalt: var(--brand-ink);
+  --brand-sand: color-mix(in srgb, var(--brand-taupe) 45%, var(--card));
+  --brand-terracotta: var(--brand-maroon);
+  --brand-cobalt: var(--brand-maroon);
 
-  --p-bg: var(--brand-cream);
-  --p-surface: #e1d9cc;   /* a darker step of cream */
-  --p-ink: var(--brand-ink);
-  --p-muted: #4b4740;     /* 7:1 on the ground, 6:1 on the surface */
-  --p-action: var(--brand-pink);
-  --p-action-ink: var(--brand-ink);
-  --p-accent: var(--brand-pink);
-  --p-inv-bg: var(--brand-ink);
-  --p-inv-ink: var(--brand-cream);
-  --p-danger: #a3261b;
-  --shadow: rgba(5, 5, 5, .14);
+  --p-bg: var(--brand-rose);
+  --p-surface: #cfbcae;   /* a darker step of the ground */
+  --p-ink: var(--brand-maroon);
+  --p-muted: #6b4a3d;     /* 5.2:1 on the ground, 6.4:1 on cards */
+  --p-action: var(--brand-maroon);
+  --p-action-ink: var(--brand-paper);
+  --p-accent: var(--brand-maroon);
+  --p-inv-bg: var(--brand-maroon);
+  --p-inv-ink: var(--brand-paper);
+  --p-danger: #9b1c12;
+  --shadow: rgba(60, 20, 8, .16);
 
-  --line: color-mix(in srgb, var(--p-ink) 14%, transparent);
-  --line-strong: color-mix(in srgb, var(--p-ink) 28%, transparent);
+  --line: color-mix(in srgb, var(--p-ink) 16%, transparent);
+  --line-strong: color-mix(in srgb, var(--p-ink) 32%, transparent);
   --tint: color-mix(in srgb, var(--p-ink) 5%, var(--card));
-  --card: #f7f3ed;
+  --card: #e6dad1;
 
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
   --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px; --s-10: 128px;
 
-  --r-sm: 8px; --r-md: 12px; --r-lg: 20px; --r-btn: 8px;
+  --r-sm: 2px; --r-md: 3px; --r-lg: 4px; --r-btn: 2px;
   --btn-h: 44px;
 
   --t-h1: clamp(30px, 1.4vw + 18px, 40px);
@@ -52,7 +52,7 @@
   --t-small: 14px;
   --t-label: 13px;
 
-  --display-tracking: -0.03em;
+  --display-tracking: -0.01em;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --ease-enter: cubic-bezier(.22, 1, .36, 1);
   --m-in: 150ms; --m-out: 120ms; --m-press: 90ms;
@@ -73,8 +73,8 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 h1, h2, h3 {
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-weight: 500;
+  font-family: var(--font-text), system-ui, sans-serif;
+  font-weight: 400;
   letter-spacing: var(--display-tracking);
   line-height: 1.15;
   margin: 0;
@@ -84,7 +84,7 @@ h1, h2, h3 {
 p, li { text-wrap: pretty; }
 h1 { font-size: var(--t-h1); }
 h2 { font-size: var(--t-h2); }
-h3 { font-size: var(--t-h3); letter-spacing: -0.01em; }
+h3 { font-size: var(--t-h3); }
 p { margin: 0; }
 ul { margin: 0; padding: 0; list-style: none; }
 a { color: inherit; }
@@ -102,8 +102,8 @@ img, svg { display: block; }
 /* ---------- mark (logo) ---------- */
 .brand {
   display: inline-flex; align-items: center; gap: var(--s-2);
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-size: 20px; font-weight: 500; letter-spacing: -0.02em; text-decoration: none;
+  font-family: var(--font-text), system-ui, sans-serif;
+  font-size: 22px; font-weight: 400; letter-spacing: .02em; text-transform: uppercase; text-decoration: none;
 }
 .brand .mark { color: var(--p-accent); }
 .mark {
@@ -324,23 +324,23 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .target__visual svg { width: 72px; height: 72px; }
 .target__icon { position: absolute; inset: 0; display: grid; place-items: center; }
 .target__icon svg { width: 34px; height: 34px; }
-.glyph-base { fill: var(--brand-pink); }
-.glyph-ink { fill: var(--brand-pink); }
+.glyph-base { fill: var(--brand-maroon); }
+.glyph-ink { fill: var(--brand-maroon); }
 .target__label { font-family: var(--font-text), system-ui, sans-serif; font-size: var(--t-small); font-weight: 500; letter-spacing: 0; color: var(--p-muted); }
 .target__value {
-  font-family: var(--font-display), system-ui, sans-serif; font-size: var(--t-stat); letter-spacing: -0.03em;
+  font-family: var(--font-text), system-ui, sans-serif; font-size: var(--t-stat); letter-spacing: 0;
   line-height: 1.05; font-variant-numeric: tabular-nums;
 }
 .target__goal { font-size: var(--t-small); color: var(--p-muted); }
 .target__to-go { font-size: var(--t-small); font-weight: 500; padding-top: var(--s-2); margin-top: var(--s-1); border-top: 1px solid var(--line); }
 .target__to-go--done { color: var(--p-ink); }
 .ring-track { stroke: var(--p-surface); }
-.ring-fill { stroke: var(--brand-pink); transition: stroke-dashoffset 900ms var(--ease-enter); }
+.ring-fill { stroke: var(--brand-maroon); transition: stroke-dashoffset 900ms var(--ease-enter); }
 
 /* time bar */
 .timebar { display: grid; gap: var(--s-3); }
-.timebar__track { position: relative; height: 12px; border-radius: 999px; background: var(--p-surface); overflow: hidden; }
-.timebar__fill { position: absolute; inset: 0; border-radius: 999px; background: var(--brand-pink); transform-origin: left; }
+.timebar__track { position: relative; height: 4px; border-radius: 0; background: var(--p-surface); overflow: hidden; }
+.timebar__fill { position: absolute; inset: 0; border-radius: 0; background: var(--brand-maroon); transform-origin: left; }
 .timebar__labels { display: flex; justify-content: space-between; font-size: var(--t-small); color: var(--p-muted); gap: var(--s-4); }
 .timebar__now { color: var(--p-ink); font-weight: 500; }
 .verdict-action { display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
@@ -355,7 +355,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
   display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
   border: 1px solid var(--line-strong); font-size: 12px; font-weight: 500; color: var(--p-ink);
 }
-.box__big { font-family: var(--font-display), system-ui, sans-serif; font-size: 30px; letter-spacing: -0.03em; line-height: 1.1; }
+.box__big { font-family: var(--font-text), system-ui, sans-serif; font-size: 30px; letter-spacing: 0; line-height: 1.1; }
 .box__big--accent { color: var(--p-ink); }
 .box__unit { font-family: var(--font-text), system-ui, sans-serif; font-size: var(--t-body); letter-spacing: 0; color: var(--p-muted); }
 .box__text { line-height: 1.6; }
@@ -523,7 +523,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .steps li::marker { color: var(--p-ink); font-weight: 600; }
 .joined__check {
   display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: var(--s-2); border-radius: 999px;
-  background: var(--brand-pink); color: var(--brand-ink);
+  background: var(--brand-maroon); color: var(--brand-paper);
   animation: box-in 420ms var(--ease-enter) both;
 }
 .joined__check svg { width: 24px; height: 24px; }
@@ -720,4 +720,10 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+
+/* ---------- editorial labels (the look's small uppercase, spaced captions) ---------- */
+.sidebar__heading, .chat-history__heading, .geo-row--head, .attr-row--head, .box__label,
+.detail__title, .attr-stats dt {
+  text-transform: uppercase; letter-spacing: .12em; font-size: 11px;
 }
