@@ -2,6 +2,15 @@
 
 Lift Lab compares a release's Spotify chart performance with similar recordings in each market. The Romanian comparison, linked TikTok posts and their timing inform a budget recommendation. This is observational evidence. The demo uses four explicitly simulated campaigns alongside a separate chart catalog.
 
+## Test login
+
+The demo label account, for trying the app:
+
+- Email: `demo@liftlab.test`
+- Password: `liftlab-demo`
+
+The seed jobs create this account (`seed_demo`, `seed_chart_campaigns`). It only holds demo campaigns, so never put real campaign data in it. A deployment can use another account by setting `DEMO_LABEL_EMAIL` and `DEMO_LABEL_PASSWORD_HASH`.
+
 ## Repo layout
 
 - `src/dashboard/`: Next.js (TypeScript) app with Prisma on Neon Postgres. Deployed to Vercel.
