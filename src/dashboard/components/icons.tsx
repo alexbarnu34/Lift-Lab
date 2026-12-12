@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // Interface glyphs. Kept few on purpose: only where a shape says more than a word (disclosure, close, send, reply).
-// The four target glyphs are our own filled, two-tone drawings (cobalt on sand), not a stock icon set.
+// The four target glyphs are our own filled two-tone drawings, all in cobalt (dark and light), not a stock icon set.
 
 function Stroke({ children }: { children: ReactNode }) {
   return (
@@ -22,7 +22,7 @@ export const ReplyIcon = () => <Stroke><path d="M9 14 4 9l5-5" /><path d="M4 9h1
 export const CopyIcon = () => <Stroke><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></Stroke>;
 export const CheckIcon = () => <Stroke><path d="m5 12 5 5 9-10" /></Stroke>;
 
-/** Two people: the one in front in cobalt, the one behind in sand. */
+/** Two people: the one in front in cobalt, the one behind in a light cobalt tint. */
 export const PeopleGlyph = () => (
   <Duotone>
     <circle className="glyph-base" cx="21" cy="10" r="4.5" />
