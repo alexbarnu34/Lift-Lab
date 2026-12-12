@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 
@@ -71,7 +70,8 @@ export default function LoginPage() {
   return (
     <main className="centered">
       <div className="centered__card">
-        <Link href="/" className="brand centered__brand"><span className="mark" data-mark="ring" aria-hidden="true" />Lift Lab</Link>
+        {/* A plain link: "/" is the static showcase page, outside the React app. */}
+        <a href="/" className="brand centered__brand"><span className="mark" data-mark="ring" aria-hidden="true" />Lift Lab</a>
         <div className="stack stack--tight">
           <h1>Log in to your label</h1>
           <p className="muted">See what your TikTok campaigns turned into on Spotify in Romania.</p>
