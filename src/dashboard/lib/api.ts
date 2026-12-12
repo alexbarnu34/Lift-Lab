@@ -3,6 +3,8 @@ import type {
   CampaignListItem,
   ChatRequest,
   ChatResponse,
+  ChatThreadSummary,
+  ChatThreadView,
   CreateCampaignRequest,
   CreateCampaignResponse,
   VerdictKind,
@@ -30,3 +32,7 @@ export const getVerdict = (id: string, kind: VerdictKind) =>
 export const createCampaign = (body: CreateCampaignRequest) =>
   postJson<CreateCampaignResponse>("/api/campaigns", body);
 export const sendChat = (body: ChatRequest) => postJson<ChatResponse>("/api/chat", body);
+export const getChatThreads = (campaignId: string) =>
+  requestJson<ChatThreadSummary[]>(`/api/chat/threads?campaignId=${encodeURIComponent(campaignId)}`);
+export const getChatThread = (threadId: string) =>
+  requestJson<ChatThreadView>(`/api/chat/threads/${encodeURIComponent(threadId)}`);
