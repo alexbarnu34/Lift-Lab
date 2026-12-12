@@ -2,20 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { CampaignListItem, SessionUser } from "@/lib/contracts";
 import { getCampaigns } from "@/lib/api";
 import { onCampaignsChanged } from "./campaignEvents";
-import { ChatHistoryList } from "./ChatHistoryList";
-import { addDays, formatShortDate, stripSimulatedMarks } from "./format";
-
-function campaignPhase(campaign: CampaignListItem, now: Date): string {
-  const start = new Date(campaign.start);
-  const end = new Date(addDays(campaign.start, campaign.durationDays));
-  if (now < start) return `Starts ${formatShortDate(campaign.start)}`;
-  if (now >= end) return "Finished";
-  return `Running, ends ${formatShortDate(end.toISOString())}`;
-}
+import { campaignPhase, stripSimulatedMarks } from "./format";
 
 export function Sidebar({ user }: { user: SessionUser }) {
   const router = useRouter();
@@ -59,19 +50,16 @@ export function Sidebar({ user }: { user: SessionUser }) {
           {campaigns?.map((campaign) => {
             const href = `/campaigns/${campaign.id}`;
             const current = pathname === href || pathname.startsWith(`${href}/`);
+            const phase = campaignPhase(campaign.start, campaign.durationDays, now);
             return (
               <li key={campaign.id}>
                 <Link href={href} className="campaign-link" aria-current={current ? "page" : undefined}>
                   <span className="campaign-link__title">{campaign.title}</span>
                   <span className="campaign-link__meta">
-                    {campaignPhase(campaign, now)}
+                    <span className="status-dot" data-phase={phase.kind} aria-hidden="true" />
+                    <span className="visually-hidden">{phase.label}, </span>{phase.date}
                   </span>
                 </Link>
-                {current && (
-                  <Suspense fallback={null}>
-                    <ChatHistoryList campaignId={campaign.id} />
-                  </Suspense>
-                )}
               </li>
             );
           })}

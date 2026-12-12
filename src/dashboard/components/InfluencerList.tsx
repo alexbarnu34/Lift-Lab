@@ -1,5 +1,5 @@
 import type { InfluencerRow, VideoSummary } from "@/lib/contracts";
-import { INVITE_STATUS_TEXT, formatCompact, formatDate } from "./format";
+import { INVITE_STATUS_TEXT, formatCompact, formatDate, formatInteger } from "./format";
 import { ChevronIcon } from "./icons";
 import { SourcedFigure, SourceTag } from "./SourceTag";
 
@@ -39,23 +39,31 @@ function VideoLine({ video }: { video: VideoSummary }) {
   );
 }
 
+/** Views of the influencer's campaign videos added up; null when none of them has a view count yet. */
+function totalViews(row: InfluencerRow): number | null {
+  const counted = row.videos.map((video) => video.views.value).filter((value): value is number => value !== null);
+  return counted.length ? counted.reduce((sum, value) => sum + value, 0) : null;
+}
+
 function InfluencerItem({ row, hashtag }: { row: InfluencerRow; hashtag: string }) {
   const joined = row.status === "joined";
   const name = row.displayName ?? row.email;
+  const views = totalViews(row);
   return (
     <details className="influencer">
       <summary className="influencer__summary">
         <span className={joined ? "avatar" : "avatar avatar--pending"} aria-hidden="true">{initials(row)}</span>
-        <span className="influencer__who">
+        <span className="influencer__who" title={row.email}>
           <span className="influencer__name">{name}</span>
           <span className="influencer__sub">
             {joined ? row.email : "Invite sent, waiting for the TikTok login"}
           </span>
         </span>
-        <span className="influencer__count">
-          {row.videos.length} {row.videos.length === 1 ? "video" : "videos"}
+        <span className="influencer__num num">{row.videos.length}</span>
+        <span className="influencer__num num">{views === null ? "–" : formatInteger(views)}</span>
+        <span className="influencer__status">
+          <span className={joined ? "pill pill--done" : "pill pill--pending"}>{INVITE_STATUS_TEXT[row.status]}</span>
         </span>
-        <span className={joined ? "pill pill--done" : "pill pill--quiet"}>{INVITE_STATUS_TEXT[row.status]}</span>
         <span className="chevron" aria-hidden="true"><ChevronIcon /></span>
       </summary>
       {row.videos.length > 0 ? (
@@ -80,7 +88,14 @@ export function InfluencerList({ influencers, hashtag }: { influencers: Influenc
     return <div className="empty"><p>No influencers invited to this campaign.</p></div>;
   }
   return (
-    <div className="influencers">
+    <div className="influencers" role="table" aria-label="Influencers">
+      <div className="influencers__head" role="row">
+        <span role="columnheader" className="influencers__first">Influencer</span>
+        <span role="columnheader" className="influencer__num">Videos</span>
+        <span role="columnheader" className="influencer__num">Views</span>
+        <span role="columnheader">Status</span>
+        <span aria-hidden="true" />
+      </div>
       {influencers.map((row) => <InfluencerItem key={row.influencerId} row={row} hashtag={hashtag} />)}
     </div>
   );

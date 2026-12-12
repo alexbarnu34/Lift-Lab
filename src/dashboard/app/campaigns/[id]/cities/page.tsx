@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import type { CampaignDashboard } from "@/lib/contracts";
 import { getDashboard } from "@/lib/api";
-import { CampaignTabs } from "@/components/CampaignTabs";
+import { CampaignHeader } from "@/components/CampaignHeader";
 import { GeoLiftSection } from "@/components/GeoLiftSection";
 import { stripSimulatedMarks } from "@/components/format";
 import { useGeoLift } from "@/components/useGeoLift";
@@ -39,19 +39,7 @@ export default function CampaignCitiesPage({ params }: { params: Promise<{ id: s
     <div className="dash" data-chat="closed">
       <div className="dash__content">
         <div className="dash__inner">
-          <header className="dash-head">
-            <div className="dash-head__text">
-              {campaign ? (
-                <p className="dash-head__eyebrow">
-                  <span>{campaign.songTitle} by {campaign.artist}</span>
-                  <span className="dot" aria-hidden="true" />
-                  <span className="mono">{campaign.hashtag}</span>
-                </p>
-              ) : <div className="skeleton" style={{ height: 20, width: 260 }} />}
-              <h1>{campaign?.title ?? "Cities and creators"}</h1>
-            </div>
-          </header>
-          <CampaignTabs campaignId={id} current="cities" />
+          <CampaignHeader campaign={campaign} current="cities" />
 
           {geoLift.state.kind === "hidden" ? (
             <div className="empty">

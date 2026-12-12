@@ -1,0 +1,64 @@
+"use client";
+
+import Link from "next/link";
+import { use, useEffect, useState } from "react";
+import type { CampaignDashboard, ChatThreadSummary } from "@/lib/contracts";
+import { getChatThreads, getDashboard } from "@/lib/api";
+import { CampaignHeader } from "@/components/CampaignHeader";
+import { formatShortDate, stripSimulatedMarks } from "@/components/format";
+
+/** The campaign's saved chats (MVP-13 chat history), full width; each one reopens in the chat panel on the overview. */
+export default function CampaignChatsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const [dashboard, setDashboard] = useState<CampaignDashboard | null>(null);
+  const [threads, setThreads] = useState<ChatThreadSummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    getDashboard(id).then((found) => setDashboard(stripSimulatedMarks(found))).catch(() => setFailed(true));
+    getChatThreads(id).then(setThreads).catch(() => setFailed(true));
+  }, [id]);
+
+  const open = (threadId: string) => `/campaigns/${id}?chat=${threadId}`;
+
+  return (
+    <div className="dash" data-chat="closed">
+      <div className="dash__content">
+        <div className="dash__inner">
+          <CampaignHeader campaign={dashboard?.campaign} current="chats" />
+
+          <section className="section" aria-labelledby="chats-heading">
+            <div className="section__head">
+              <h2 id="chats-heading">Chats about this campaign</h2>
+              <Link href={open("new")} className="btn btn--primary btn--small">New chat</Link>
+            </div>
+            {failed && <p className="banner" role="alert">The chats could not load. Refresh the page.</p>}
+            {!failed && threads === null && <div className="skeleton" style={{ height: 160 }} aria-busy="true" />}
+            {threads?.length === 0 && (
+              <div className="empty">
+                <p>No chats yet. Ask a question about the results and it is kept here.</p>
+              </div>
+            )}
+            {threads && threads.length > 0 && (
+              <ul className="chats card">
+                {threads.map((thread) => {
+                  const questions = Math.ceil(thread.messageCount / 2);
+                  return (
+                    <li key={thread.id}>
+                      <Link href={open(thread.id)} className="chats__row">
+                        <span className="chats__title">{thread.title}</span>
+                        <span className="chats__meta">
+                          {formatShortDate(thread.createdAt)} · {questions} {questions === 1 ? "question" : "questions"}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

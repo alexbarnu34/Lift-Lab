@@ -72,7 +72,12 @@ export const SURPRISING_SITUATIONS: ReadonlySet<Situation> = new Set<Situation>(
 // HACKATHON SHORTCUT: the user asked for no "simulated" marks anywhere on screen (2026-12-12), against the
 // CLAUDE.md labelling rule (MVP-14). The data and its `source` fields are unchanged; only the display drops
 // the marks. Proper fix: agree the rule with the team and either restore the labels or change the seed names.
-const SIMULATED_MARKS = [/\s*\((?:source:\s*)?simulated(?: data)?\)/gi, /\s*This (?:data|demo data) is simulated\.?/gi];
+const SIMULATED_MARKS = [
+  /\s*\((?:source:\s*)?simulated(?: data)?\)/gi,
+  /\s*This (?:data|demo data) is simulated\.?/gi,
+  // Seeded titles carry their phase ("... (finished)"); the phase is a badge beside the title instead.
+  /\s*\((?:finished|running)\)/gi,
+];
 
 /** Removes the "(simulated)" marks the seed and the offline chatbot put into names and sentences. */
 export function withoutSimulatedMarks(text: string): string {
@@ -88,3 +93,14 @@ export function stripSimulatedMarks<T>(data: T): T {
   }
   return data;
 }
+
+export type CampaignPhaseKind = "upcoming" | "running" | "finished";
+
+/** Where a campaign stands today, worked out from its dates (never stored), with the short text shown for it. */
+export function campaignPhase(start: string, durationDays: number, now: Date = new Date()): { kind: CampaignPhaseKind; label: string; date: string } {
+  const end = addDays(start, durationDays);
+  if (now < new Date(start)) return { kind: "upcoming", label: "Upcoming", date: `Starts ${formatShortDate(start)}` };
+  if (now >= new Date(end)) return { kind: "finished", label: "Finished", date: `Ended ${formatShortDate(end)}` };
+  return { kind: "running", label: "Running", date: `Ends ${formatShortDate(end)}` };
+}
+

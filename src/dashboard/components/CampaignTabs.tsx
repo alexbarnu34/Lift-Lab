@@ -1,10 +1,13 @@
 import Link from "next/link";
 
-/** Two views of one campaign: the overview (verdict, targets) and the city and creator detail, kept apart so neither page is crowded. */
-export function CampaignTabs({ campaignId, current }: { campaignId: string; current: "overview" | "cities" }) {
+export type CampaignTab = "overview" | "cities" | "chats";
+
+/** The views of one campaign, kept apart so no page is crowded: overview, city and creator detail, saved chats. */
+export function CampaignTabs({ campaignId, current }: { campaignId: string; current: CampaignTab }) {
   const tabs = [
     { key: "overview", label: "Overview", href: `/campaigns/${campaignId}` },
     { key: "cities", label: "Cities and creators", href: `/campaigns/${campaignId}/cities` },
+    { key: "chats", label: "Chats", href: `/campaigns/${campaignId}/chats` },
   ] as const;
   return (
     <nav className="tabs" aria-label="Campaign views">

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contracts";
 import { getDashboard, getVerdict } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
-import { CampaignTabs } from "@/components/CampaignTabs";
+import { CampaignHeader } from "@/components/CampaignHeader";
 import { stripSimulatedMarks } from "@/components/format";
 import { useGeoLift } from "@/components/useGeoLift";
 import { InfluencerList } from "@/components/InfluencerList";
@@ -148,33 +148,17 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
       {!dashboard || !campaign ? <DashboardSkeleton /> : (
         <div className="dash__content">
           <div className="dash__inner">
-            <header className="dash-head">
-              <div className="dash-head__text">
-                <p className="dash-head__eyebrow">
-                  <span>{campaign.songTitle} by {campaign.artist}</span>
-                  <span className="dot" aria-hidden="true" />
-                  <span className="mono">{campaign.hashtag}</span>
-                </p>
-                <h1>{campaign.title}</h1>
-              </div>
-              <div className="dash-head__actions">
+            <CampaignHeader
+              campaign={campaign} current="overview"
+              actions={
                 <button
                   type="button" className="btn btn--secondary" aria-expanded={chatOpen} aria-controls="campaign-chat"
                   onClick={() => (chatOpen ? setChatOpen(false) : openChat())}
                 >
                   {chatOpen ? "Close chat" : "Ask about this campaign"}
                 </button>
-              </div>
-            </header>
-            <CampaignTabs campaignId={id} current="overview" />
-
-            <section className="section" aria-labelledby="influencers-heading">
-              <div className="section__head">
-                <h2 id="influencers-heading">Influencers</h2>
-                <p className="section__meta"><span className="num">{joined}</span> joined · <span className="num">{pending}</span> pending</p>
-              </div>
-              <InfluencerList influencers={dashboard.influencers} hashtag={campaign.hashtag} />
-            </section>
+              }
+            />
 
             <section className="section" aria-labelledby="targets-heading">
               <div className="section__head">
@@ -184,6 +168,14 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
               <div className="targets">
                 {dashboard.targets.map((target) => <TargetCard key={target.metric} target={target} />)}
               </div>
+            </section>
+
+            <section className="section" aria-labelledby="influencers-heading">
+              <div className="section__head">
+                <h2 id="influencers-heading">Influencers</h2>
+                <p className="section__meta"><span className="num">{joined}</span> joined · <span className="num">{pending}</span> pending</p>
+              </div>
+              <InfluencerList influencers={dashboard.influencers} hashtag={campaign.hashtag} />
             </section>
 
             <section className="section" aria-labelledby="time-heading">
