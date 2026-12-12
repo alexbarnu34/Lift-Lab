@@ -82,8 +82,9 @@ Work split and owners: https://claude.ai/artifact/4rnZDfCSa25AnaXwmsWFkR
 - **LiftEstimate:** campaignId, extraStreamsPerDay, low, high, method, computedAt
 - **Verdict:** campaignId, liftEstimateId, kind (intermediate | final), situation (boost | stop_change | scale | cut), socialSize (box 1), reason (box 3), computedAt
 - **ChatThread:** campaignId, title, createdAt  ·  **ChatMessage:** threadId, role, content, quotedVerdictBox?, createdAt
-- **CityDailyMetric:** campaignId, city, country, date, tiktokViewsShare, tiktokViews, spotifyStreams, counterfactualStreams, predictedExtraStreams, isAnomaly, source
-- **CityLiftEstimate:** id, campaignId, city, country, tiktokViewsShare, totalTiktokViews, extraStreamsPerDay, low, high, liftPercent, isConverting, anomalyDays, method, source, computedAt
+- **SongCountryDaily:** songId, countryCode (RO | AT | DE | ES | IT | GB | FR | US | NL | BE | IE), date, spotifyStreams?, spotifyRank?, youtubeViews?, youtubeRank?, source (1-year real multi-country chart history, shared `songId` across countries)
+- **SongKeyword:** id, songId, countryCode, keyword, rank, source (real YouTube Search Autocomplete keywords per song)
+- **CountryLiftEstimate:** id, campaignId, country, countryCode, tiktokViewsShare, totalTiktokViews, totalKeywordSearches, topKeywords, spotifyExtraPerDay, youtubeExtraPerDay, extraStreamsPerDay, low, high, liftPercent, isConverting, anomalyDays, method, source, computedAt (evaluated in cloud via `src/dashboard/lib/ml/trained_chart_gbr.json` exported from Python `scikit-learn`)
 - `source` everywhere: kworb | chartex | tiktok | simulated
 
 ## Conventions (Clean Code)

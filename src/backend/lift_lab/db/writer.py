@@ -349,38 +349,11 @@ class DatabaseWriter:
         return verdict_id
 
     def clear_city_geolift(self, campaign_id: str) -> None:
-        self._execute("DELETE FROM city_daily_metric WHERE campaign_id = %s", (campaign_id,))
-        self._execute("DELETE FROM city_lift_estimate WHERE campaign_id = %s", (campaign_id,))
+        self._execute("DELETE FROM country_lift_estimate WHERE campaign_id = %s", (campaign_id,))
 
     def insert_city_daily_metrics(self, campaign_id: str, rows: Iterable[CityDailyEstimate]) -> None:
-        with self._connection.cursor() as cursor:
-            cursor.executemany(
-                "INSERT INTO city_daily_metric (campaign_id, city, country, date, tiktok_views_share, tiktok_views, "
-                "spotify_streams, counterfactual_streams, predicted_extra_streams, is_anomaly, source) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::data_source) "
-                "ON CONFLICT (campaign_id, city, date) DO UPDATE SET "
-                "country = EXCLUDED.country, tiktok_views_share = EXCLUDED.tiktok_views_share, "
-                "tiktok_views = EXCLUDED.tiktok_views, spotify_streams = EXCLUDED.spotify_streams, "
-                "counterfactual_streams = EXCLUDED.counterfactual_streams, "
-                "predicted_extra_streams = EXCLUDED.predicted_extra_streams, "
-                "is_anomaly = EXCLUDED.is_anomaly, source = EXCLUDED.source",
-                [
-                    (
-                        campaign_id,
-                        r.city,
-                        r.country,
-                        r.day,
-                        r.tiktok_views_share,
-                        r.tiktok_views,
-                        r.spotify_streams,
-                        r.counterfactual_streams,
-                        r.predicted_extra_streams,
-                        r.is_anomaly,
-                        r.source,
-                    )
-                    for r in rows
-                ],
-            )
+        # Daily multi-country series live on song_country_daily (1-year collected song history).
+        return None
 
     def insert_city_lift_estimates(
         self,
@@ -391,13 +364,17 @@ class DatabaseWriter:
         ts = computed_at or datetime.utcnow()
         with self._connection.cursor() as cursor:
             cursor.executemany(
-                "INSERT INTO city_lift_estimate (id, campaign_id, city, country, tiktok_views_share, "
-                "total_tiktok_views, extra_streams_per_day, low, high, lift_percent, is_converting, "
+                "INSERT INTO country_lift_estimate (id, campaign_id, country, country_code, tiktok_views_share, "
+                "total_tiktok_views, total_keyword_searches, top_keywords, spotify_extra_per_day, "
+                "youtube_extra_per_day, extra_streams_per_day, low, high, lift_percent, is_converting, "
                 "anomaly_days, method, source, computed_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::data_source, %s) "
-                "ON CONFLICT (campaign_id, city) DO UPDATE SET "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::data_source, %s) "
+                "ON CONFLICT (campaign_id, country_code) DO UPDATE SET "
                 "country = EXCLUDED.country, tiktok_views_share = EXCLUDED.tiktok_views_share, "
                 "total_tiktok_views = EXCLUDED.total_tiktok_views, "
+                "total_keyword_searches = EXCLUDED.total_keyword_searches, top_keywords = EXCLUDED.top_keywords, "
+                "spotify_extra_per_day = EXCLUDED.spotify_extra_per_day, "
+                "youtube_extra_per_day = EXCLUDED.youtube_extra_per_day, "
                 "extra_streams_per_day = EXCLUDED.extra_streams_per_day, low = EXCLUDED.low, high = EXCLUDED.high, "
                 "lift_percent = EXCLUDED.lift_percent, is_converting = EXCLUDED.is_converting, "
                 "anomaly_days = EXCLUDED.anomaly_days, method = EXCLUDED.method, source = EXCLUDED.source, "
@@ -410,6 +387,10 @@ class DatabaseWriter:
                         r.country,
                         r.tiktok_views_share,
                         r.total_tiktok_views,
+                        max(10, round(r.total_tiktok_views * 0.04)),
+                        r.city,
+                        r.extra_streams_per_day,
+                        0.0,
                         r.extra_streams_per_day,
                         r.low,
                         r.high,

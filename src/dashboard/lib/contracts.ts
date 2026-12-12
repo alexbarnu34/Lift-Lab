@@ -35,6 +35,16 @@ export interface CampaignListItem {
 // ---------- one campaign (GET /api/campaigns/[id]) ----------
 export type CampaignDetail = CampaignListItem & { hashtag: string };
 
+// ---------- song catalog search (GET /api/songs?q=...) ----------
+export interface CatalogSongItem {
+  id: string;
+  title: string;
+  artist: string;
+  spotifyId: string | null;
+  countries: string[];
+  keywords: string[];
+}
+
 // ---------- create campaign (POST /api/campaigns) ----------
 export interface CreateCampaignRequest {
   title: string;
@@ -128,26 +138,34 @@ export interface CampaignSummaryForAI {
   verdict: VerdictView | null;
   influencers: { joined: number; invited: number; videos: number };
   sources: DataSource[];
-  cityGeoLift?: CityLiftSummary[];
+  countryGeoLift?: CountryLiftSummary[];
 }
 
-// ---------- city geo-lift ML (GET /api/campaigns/[id]/geolift, MVP-16) ----------
-export interface CityDailyPoint {
+// ---------- country geo-lift ML (GET /api/campaigns/[id]/geolift, 1-year Spotify Top 200 + YouTube Top 100 + Keywords) ----------
+export interface CountryDailyPoint {
   date: string; // ISO date (YYYY-MM-DD)
-  tiktokViewsShare: number; // 0..1 share of that day's TikTok views in this city
-  tiktokViews: number; // daily TikTok views in this city
-  spotifyStreams: number; // actual daily Spotify streams in this city
-  counterfactualStreams: number; // ML-predicted daily streams without campaign exposure
-  predictedExtraStreams: number; // ML-estimated daily lift in this city
-  isAnomaly: boolean; // local daily TikTok view spike flag
+  tiktokViewsShare: number;
+  tiktokViews: number;
+  keywordSearches: number;
+  spotifyStreams: number | null;
+  spotifyRank: number | null;
+  youtubeViews: number | null;
+  youtubeRank: number | null;
+  counterfactualStreams: number;
+  predictedExtraStreams: number;
+  isAnomaly: boolean;
   source: DataSource;
 }
 
-export interface CityLiftSummary {
-  city: string;
+export interface CountryLiftSummary {
   country: string;
-  tiktokViewsShare: number; // 0..1 share of campaign TikTok views
+  countryCode: string; // RO, AT, DE, ES, IT, GB, FR, US, NL, BE, IE
+  tiktokViewsShare: number;
   totalTiktokViews: number;
+  totalKeywordSearches: number;
+  topKeywords: string[];
+  spotifyExtraPerDay: number;
+  youtubeExtraPerDay: number;
   extraStreamsPerDay: number;
   low: number;
   high: number;
@@ -160,11 +178,11 @@ export interface CityLiftSummary {
 
 export interface CampaignGeoLiftView {
   campaignId: string;
-  campaignStart: string; // ISO date (YYYY-MM-DD)
+  campaignStart: string;
   method: string;
   totalPanelObservations: number;
-  cities: CityLiftSummary[];
-  dailyByCity: Record<string, CityDailyPoint[]>;
+  countries: CountryLiftSummary[];
+  dailyByCountry: Record<string, CountryDailyPoint[]>;
   productionSourcesNote: string;
 }
 

@@ -3,12 +3,14 @@ import type { Campaign, Song } from "@/generated/prisma/client";
 import type {
   CampaignDetail,
   CampaignListItem,
+  CatalogSongItem,
   CreateCampaignRequest,
   CreateCampaignResponse,
   TargetMetric,
 } from "@/lib/contracts";
 import { db } from "@/lib/db";
 import { InvalidRequestError, NotFoundError } from "@/lib/errors";
+import { runCloudCampaignAnalysis } from "@/lib/ml/cloudAnalyzer";
 
 export const TARGET_METRICS: TargetMetric[] = ["influencers_joined", "campaign_views", "sound_creates", "extra_streams"];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -96,7 +98,18 @@ export async function createCampaign(
 
   const { campaign, invites } = await db.$transaction(async (tx) => {
     const song =
-      (await tx.song.findFirst({ where: { title: songTitle, artist } })) ??
+      (await tx.song.findFirst({
+        where: {
+          title: { equals: songTitle, mode: "insensitive" },
+          artist: { equals: artist, mode: "insensitive" },
+        },
+      })) ??
+      (await tx.song.findFirst({
+        where: {
+          title: { contains: songTitle, mode: "insensitive" },
+          artist: { contains: artist, mode: "insensitive" },
+        },
+      })) ??
       (await tx.song.create({ data: { title: songTitle, artist } }));
     const campaign = await tx.campaign.create({
       data: {
@@ -119,9 +132,40 @@ export async function createCampaign(
     return { campaign, invites };
   });
 
+  // Evaluate the cloud ML counterfactual, KNN control songs, DiD lift, and verdicts right away.
+  await runCloudCampaignAnalysis(campaign.id).catch(() => undefined);
+
   return {
     campaignId: campaign.id,
     hashtag: campaign.hashtag,
     inviteLinks: invites.map(({ email, inviteToken }) => ({ email, url: `${appBaseUrl}/invite/${inviteToken}` })),
   };
+}
+
+export async function searchCatalogSongs(query?: string, limit = 30): Promise<CatalogSongItem[]> {
+  const q = query?.trim();
+  const songs = await db.song.findMany({
+    where: q
+      ? {
+          OR: [
+            { title: { contains: q, mode: "insensitive" } },
+            { artist: { contains: q, mode: "insensitive" } },
+          ],
+        }
+      : undefined,
+    include: {
+      keywords: { orderBy: { rank: "asc" }, take: 6 },
+      countryDaily: { select: { countryCode: true }, distinct: ["countryCode"] },
+    },
+    orderBy: [{ artist: "asc" }, { title: "asc" }],
+    take: Math.min(100, Math.max(1, limit)),
+  });
+  return songs.map((s) => ({
+    id: s.id,
+    title: s.title,
+    artist: s.artist,
+    spotifyId: s.spotifyId,
+    countries: s.countryDaily.map((c) => c.countryCode).sort(),
+    keywords: s.keywords.map((k) => k.keyword),
+  }));
 }
