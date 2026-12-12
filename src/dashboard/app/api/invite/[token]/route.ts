@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
-import { TIKTOK_FIELDS_WE_READ, type InviteInfo } from "@/lib/contracts";
+import type { InviteInfo } from "@/lib/contracts";
+import { toErrorResponse } from "@/lib/errors";
+import { getInviteInfo } from "@/lib/invites";
 
-export async function GET(_request: Request, _context: { params: Promise<{ token: string }> }) {
-  // TODO(Job2): read from db: CampaignInfluencer by inviteToken (404 when unknown).
-  const info: InviteInfo = {
-    campaignTitle: "Summer push",
-    songTitle: "Demo Song",
-    artist: "Demo Artist",
-    labelName: "Demo Label",
-    status: "invited",
-    dataWeRead: [...TIKTOK_FIELDS_WE_READ],
-  };
-  return NextResponse.json(info);
+// No session check: the influencer has no Lift Lab account; the unguessable token is the key.
+export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
+  try {
+    const { token } = await context.params;
+    return NextResponse.json<InviteInfo>(await getInviteInfo(token));
+  } catch (error) {
+    return toErrorResponse(error);
+  }
 }

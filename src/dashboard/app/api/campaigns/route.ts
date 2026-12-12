@@ -1,19 +1,34 @@
 import { NextResponse } from "next/server";
 import type { CampaignListItem, CreateCampaignRequest, CreateCampaignResponse } from "@/lib/contracts";
-import { simulated_campaigns } from "@/lib/mock/fixtures";
+import { requireSessionUser } from "@/lib/auth";
+import { createCampaign, listCampaigns } from "@/lib/campaigns";
+import { InvalidRequestError, toErrorResponse } from "@/lib/errors";
 
 export async function GET() {
-  // TODO(Job2): read from db (campaigns of the logged-in label).
-  return NextResponse.json<CampaignListItem[]>(simulated_campaigns);
+  try {
+    const user = await requireSessionUser();
+    return NextResponse.json<CampaignListItem[]>(await listCampaigns(user.id));
+  } catch (error) {
+    return toErrorResponse(error);
+  }
+}
+
+async function readBody(request: Request): Promise<CreateCampaignRequest> {
+  try {
+    return (await request.json()) as CreateCampaignRequest;
+  } catch {
+    throw new InvalidRequestError("Body must be JSON");
+  }
 }
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as CreateCampaignRequest;
-  // TODO(Job2): write to db: Song, Campaign, 4 CampaignTarget, Influencer + CampaignInfluencer with real inviteToken.
-  const response: CreateCampaignResponse = {
-    campaignId: "demo-new",
-    hashtag: "#liftlab_new",
-    inviteLinks: body.influencerEmails.map((email, index) => ({ email, url: `/invite/fake-token-${index + 1}` })),
-  };
-  return NextResponse.json(response);
+  try {
+    const user = await requireSessionUser();
+    // APP_BASE_URL wins so invite links point at the public URL; the request origin covers local dev and preview deploys.
+    const appBaseUrl = process.env.APP_BASE_URL || new URL(request.url).origin;
+    const response = await createCampaign(user.id, await readBody(request), appBaseUrl);
+    return NextResponse.json<CreateCampaignResponse>(response, { status: 201 });
+  } catch (error) {
+    return toErrorResponse(error);
+  }
 }
