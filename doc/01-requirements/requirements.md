@@ -28,6 +28,7 @@ The MVP measures this for songs in Romania using public data only: the song's da
 | FR-10 | Live releases | A screen lists the latest Romanian releases (example: the new Alex Velea album) with their current social activity and streams, and runs the same analysis on any of them. | Must |
 | FR-11 | Posting mock | One clickable mock screen shows how a label would brief creators and log posts (song segment, creator, time) in the full product. Clearly labelled as a preview. | Should |
 | FR-12 | Source labels | Every number shown carries its source; simulated or mocked data is labelled on screen. | Must |
+| FR-13 | City Geo-Lift ML (daily) | The system pairs daily TikTok city view shares and counts with daily city Spotify streams across Romanian and EU diaspora cities, trains a two-stage Gradient Boosting ML model on the `City × Day` panel to predict daily counterfactual streams, flags local daily anomalies, and estimates per-city daily stream lift with a bootstrap range (`source = simulated` in the demo; Spotify for Artists + TikTok Location Analytics in production). | Should |
 
 ## 3. Non-Functional Requirements
 

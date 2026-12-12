@@ -128,6 +128,44 @@ export interface CampaignSummaryForAI {
   verdict: VerdictView | null;
   influencers: { joined: number; invited: number; videos: number };
   sources: DataSource[];
+  cityGeoLift?: CityLiftSummary[];
+}
+
+// ---------- city geo-lift ML (GET /api/campaigns/[id]/geolift, MVP-16) ----------
+export interface CityDailyPoint {
+  date: string; // ISO date (YYYY-MM-DD)
+  tiktokViewsShare: number; // 0..1 share of that day's TikTok views in this city
+  tiktokViews: number; // daily TikTok views in this city
+  spotifyStreams: number; // actual daily Spotify streams in this city
+  counterfactualStreams: number; // ML-predicted daily streams without campaign exposure
+  predictedExtraStreams: number; // ML-estimated daily lift in this city
+  isAnomaly: boolean; // local daily TikTok view spike flag
+  source: DataSource;
+}
+
+export interface CityLiftSummary {
+  city: string;
+  country: string;
+  tiktokViewsShare: number; // 0..1 share of campaign TikTok views
+  totalTiktokViews: number;
+  extraStreamsPerDay: number;
+  low: number;
+  high: number;
+  liftPercent: number;
+  isConverting: boolean;
+  anomalyDays: number;
+  method: string;
+  source: DataSource;
+}
+
+export interface CampaignGeoLiftView {
+  campaignId: string;
+  campaignStart: string; // ISO date (YYYY-MM-DD)
+  method: string;
+  totalPanelObservations: number;
+  cities: CityLiftSummary[];
+  dailyByCity: Record<string, CityDailyPoint[]>;
+  productionSourcesNote: string;
 }
 
 export const TIKTOK_FIELDS_WE_READ = [

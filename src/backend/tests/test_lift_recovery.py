@@ -195,3 +195,29 @@ def test_group_into_waves_merges_neighbouring_days():
     ]
     waves = group_into_waves(anomalies, window_days=2)
     assert [(w.day, w.size) for w in waves] == [(date(2026, 3, 1), 2.0), (date(2026, 3, 9), 1.0)]
+
+
+def test_geolift_ml_separates_converting_cities_from_empty_views_on_daily_panel():
+    from lift_lab.jobs.demo_dataset import DATA_START, analyse_demo_campaign, build_demo_dataset
+
+    dataset = build_demo_dataset()
+    finished = dataset.campaigns[0]
+    analysis = analyse_demo_campaign(dataset, finished)
+    assert analysis.geolift is not None
+
+    by_city = {c.city: c for c in analysis.geolift.cities}
+    # High-converting hubs must be recovered by Gradient Boosting ML as converting with positive daily lift.
+    for converting_city in ("Bucharest", "Cluj-Napoca", "Iasi", "London"):
+        assert by_city[converting_city].is_converting is True
+        assert by_city[converting_city].extra_streams_per_day > 0
+        assert by_city[converting_city].low > 0
+
+    # Constanta (~10% TikTok share) and Madrid have 0 planted conversion -> ML flags non-converting!
+    assert by_city["Constanta"].total_tiktok_views > 15_000
+    assert by_city["Constanta"].is_converting is False
+    assert by_city["Madrid"].is_converting is False
+
+    # Every calendar day from DATA_START..finished.analysis_end exists for all 10 cities.
+    expected_days = (finished.analysis_end - DATA_START).days + 1
+    assert analysis.geolift.total_panel_observations == 10 * expected_days
+    assert any(row.is_anomaly for row in analysis.geolift.daily_rows)
