@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { CampaignDashboard, VerdictKind, VerdictView } from "@/lib/contracts";
 import { getDashboard, getVerdict } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
@@ -53,6 +54,30 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
   const verdictRef = useRef<HTMLDivElement>(null);
   const scrollToVerdict = useRef(false);
   const geoLift = useGeoLift(id);
+  const router = useRouter();
+  const chatParam = useSearchParams().get("chat");
+  // The chat the panel shows; a new key remounts the panel only when a chat is picked, not when one is saved.
+  const [chatThread, setChatThread] = useState<{ id?: string; key: number }>({ key: 0 });
+  const handledChatParam = useRef<string | null>(null);
+
+  // Picking a chat in the sidebar (?chat=<id> or ?chat=new) opens it in the panel.
+  useEffect(() => {
+    if (!chatParam || chatParam === handledChatParam.current) return;
+    handledChatParam.current = chatParam;
+    setChatThread((previous) => ({ id: chatParam === "new" ? undefined : chatParam, key: previous.key + 1 }));
+    setChatStarted(true);
+    setChatOpen(true);
+  }, [chatParam]);
+
+  function rememberChat(threadId: string) {
+    if (handledChatParam.current === threadId) return;
+    handledChatParam.current = threadId;
+    router.replace(`/campaigns/${id}?chat=${threadId}`, { scroll: false });
+  }
+
+  function startNewChat() {
+    router.replace(`/campaigns/${id}?chat=new`, { scroll: false });
+  }
 
   useEffect(() => {
     setDashboard(null);
@@ -208,7 +233,8 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
       {chatStarted && (
         <div id="campaign-chat" className="chat-slot" hidden={!chatOpen}>
           <ChatPanel
-            key={id} campaignId={id} campaignTitle={campaign?.title ?? "This campaign"}
+            key={`${id}:${chatThread.key}`} campaignId={id} campaignTitle={campaign?.title ?? "This campaign"}
+            isSimulated={campaign?.isSeeded ?? false} threadId={chatThread.id} onThreadSaved={rememberChat} onNewChat={startNewChat}
             quotedVerdictBox={quoted} onClearQuote={() => setQuoted(undefined)} onClose={() => setChatOpen(false)}
           />
         </div>

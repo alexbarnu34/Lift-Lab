@@ -1,12 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { sendChat } from "@/lib/api";
+import type { ChatThreadView } from "@/lib/contracts";
+import { getChatThread, sendChat } from "@/lib/api";
+import { announceChatsChanged } from "./campaignEvents";
 import { CloseIcon, SendIcon } from "./icons";
 
 interface ChatPanelProps {
   campaignId: string;
   campaignTitle: string;
+  /** The campaign runs on seeded demo data (MVP-14). */
+  isSimulated: boolean;
+  /** A saved chat to reopen; none starts a new one. */
+  threadId?: string;
+  onThreadSaved: (threadId: string) => void;
+  onNewChat: () => void;
   quotedVerdictBox?: string;
   onClearQuote: () => void;
   onClose: () => void;
@@ -55,9 +63,19 @@ function TypedText({ text, onDone }: { text: string; onDone: () => void }) {
   return <>{text.slice(0, shown)}</>;
 }
 
-export function ChatPanel({ campaignId, campaignTitle, quotedVerdictBox, onClearQuote, onClose }: ChatPanelProps) {
+// Saved answers come back without the per-answer flag; the label then comes from the campaign (isSimulated).
+function linesFromThread(thread: ChatThreadView, firstId: number): ChatLine[] {
+  return thread.messages.map((message, index) => message.role === "user"
+    ? { id: firstId + index, role: "user", text: message.content, quote: message.quotedVerdictBox ?? undefined }
+    : { id: firstId + index, role: "assistant", text: message.content, usedSimulatedData: false });
+}
+
+export function ChatPanel({
+  campaignId, campaignTitle, isSimulated, threadId: savedThreadId, onThreadSaved, onNewChat, quotedVerdictBox, onClearQuote, onClose,
+}: ChatPanelProps) {
   const [lines, setLines] = useState<ChatLine[]>([]);
-  const [threadId, setThreadId] = useState<string | undefined>();
+  const [threadId, setThreadId] = useState<string | undefined>(savedThreadId);
+  const [history, setHistory] = useState<"none" | "loading" | "failed">(savedThreadId ? "loading" : "none");
   const [draft, setDraft] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [typingId, setTypingId] = useState<number | null>(null);
@@ -68,6 +86,20 @@ export function ChatPanel({ campaignId, campaignTitle, quotedVerdictBox, onClear
 
   // Focus goes to the input when the panel opens and when a verdict box is quoted.
   useEffect(() => { inputRef.current?.focus(); }, [quotedVerdictBox]);
+
+  useEffect(() => {
+    if (!savedThreadId) return;
+    let cancelled = false;
+    getChatThread(savedThreadId)
+      .then((thread) => {
+        if (cancelled) return;
+        setLines(linesFromThread(thread, nextId.current));
+        nextId.current += thread.messages.length;
+        setHistory("none");
+      })
+      .catch(() => { if (!cancelled) setHistory("failed"); });
+    return () => { cancelled = true; };
+  }, [savedThreadId]);
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -87,6 +119,8 @@ export function ChatPanel({ campaignId, campaignTitle, quotedVerdictBox, onClear
       const response = await sendChat({ campaignId, threadId, message: text, quotedVerdictBox: quote });
       const id = nextId.current++;
       setThreadId(response.threadId);
+      onThreadSaved(response.threadId);
+      announceChatsChanged();
       setTypingId(id);
       setLines((previous) => [...previous, { id, role: "assistant", text: response.answer, usedSimulatedData: response.usedSimulatedData }]);
       setAnnouncement(response.answer);
@@ -117,11 +151,26 @@ export function ChatPanel({ campaignId, campaignTitle, quotedVerdictBox, onClear
           <h2 className="chat__title" id="chat-title">Ask about this campaign</h2>
           <p className="chat__sub">{campaignTitle}</p>
         </div>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label="Close chat"><CloseIcon /></button>
+        <div className="chat__actions">
+          {(lines.length > 0 || threadId) && (
+            <button type="button" className="btn btn--secondary btn--small" onClick={onNewChat}>New chat</button>
+          )}
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close chat"><CloseIcon /></button>
+        </div>
       </header>
 
       <div className="chat__body" ref={bodyRef}>
-        {lines.length === 0 && !waiting ? (
+        {history === "loading" ? (
+          <div className="chat__welcome" aria-busy="true">
+            <div className="skeleton" style={{ height: 56 }} />
+            <div className="skeleton" style={{ height: 88 }} />
+          </div>
+        ) : history === "failed" ? (
+          <div className="chat__welcome">
+            <p>This chat could not load. Start a new one, or pick it again from the sidebar.</p>
+            <button type="button" className="btn btn--secondary btn--small" onClick={onNewChat}>New chat</button>
+          </div>
+        ) : lines.length === 0 && !waiting ? (
           <div className="chat__welcome">
             <p>Answers come only from the numbers stored for this campaign, and each one names its source.</p>
             <div className="suggestions">
@@ -149,7 +198,7 @@ export function ChatPanel({ campaignId, campaignTitle, quotedVerdictBox, onClear
                     <p className="msg__bubble" aria-hidden={typingId === line.id ? true : undefined}>
                       {typingId === line.id ? <TypedText text={line.text} onDone={() => setTypingId(null)} /> : line.text}
                     </p>
-                    {line.usedSimulatedData && <p className="msg__meta">Based on simulated demo data</p>}
+                    {(line.usedSimulatedData || isSimulated) && <p className="msg__meta">Based on simulated demo data</p>}
                   </li>
                 );
               }

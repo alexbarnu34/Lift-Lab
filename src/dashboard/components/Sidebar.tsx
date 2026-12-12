@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import type { CampaignListItem, SessionUser } from "@/lib/contracts";
 import { getCampaigns } from "@/lib/api";
 import { onCampaignsChanged } from "./campaignEvents";
+import { ChatHistoryList } from "./ChatHistoryList";
 import { addDays, formatShortDate } from "./format";
 import { SourceTag } from "./SourceTag";
 
@@ -69,6 +70,11 @@ export function Sidebar({ user }: { user: SessionUser }) {
                     {campaign.isSeeded && <SourceTag source="simulated" />}
                   </span>
                 </Link>
+                {current && (
+                  <Suspense fallback={null}>
+                    <ChatHistoryList campaignId={campaign.id} />
+                  </Suspense>
+                )}
               </li>
             );
           })}

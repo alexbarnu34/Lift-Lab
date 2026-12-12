@@ -228,6 +228,25 @@ img, svg { display: block; }
 }
 .thread-link:hover, .thread-link[aria-current="true"] { background: color-mix(in oklab, var(--p-ink) 6%, transparent); color: var(--p-ink); }
 .sidebar__note { padding: 0 var(--s-2); }
+.chat-history { display: grid; gap: var(--s-1); margin: var(--s-1) 0 var(--s-2) var(--s-4); padding-left: var(--s-3); border-left: 1px solid var(--line); }
+.chat-history__head { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); padding-left: var(--s-2); }
+.chat-history__heading { font-size: var(--t-label); font-weight: 500; color: var(--p-muted); }
+.chat-history__new, .chat-history__more {
+  font-size: var(--t-label); font-weight: 500; color: var(--p-accent); padding: var(--s-1) var(--s-2);
+  border-radius: var(--r-sm); text-decoration: none; background: none; border: 0; cursor: pointer; text-align: left;
+}
+.chat-history__new:hover, .chat-history__more:hover { background: color-mix(in oklab, var(--p-ink) 6%, transparent); }
+.chat-history__list { display: grid; gap: 2px; }
+.chat-history__note { font-size: var(--t-label); color: var(--p-muted); padding: 0 var(--s-2); }
+.chat-link {
+  display: grid; gap: 2px; padding: var(--s-2); border-radius: var(--r-sm); text-decoration: none; min-width: 0;
+  transition: background-color var(--m-out) var(--ease);
+}
+.chat-link:hover { background: color-mix(in oklab, var(--p-ink) 6%, transparent); transition-duration: var(--m-in); }
+.chat-link[aria-current="page"] { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.chat-link__title { font-size: var(--t-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-link__meta { font-size: var(--t-label); color: var(--p-muted); }
+.chat__actions { display: flex; align-items: center; gap: var(--s-2); }
 .sidebar__foot { display: grid; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--line); }
 .sidebar__user { font-size: var(--t-small); padding: 0 var(--s-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot { width: 4px; height: 4px; border-radius: 50%; background: currentColor; display: inline-block; opacity: .6; }
