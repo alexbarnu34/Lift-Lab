@@ -1,0 +1,89 @@
+{
+  "campaign": {
+    "title": "Noapte Alba - Autumn Push (finished)",
+    "song": "Noapte Alba (simulated)",
+    "artist": "Demo Artist RO",
+    "start": "2026-11-01",
+    "durationDays": 21,
+    "timeElapsedRatio": 1.0
+  },
+  "targets": [
+    {
+      "metric": "influencers_joined",
+      "goal": 3.0,
+      "current": {
+        "value": 2,
+        "source": "simulated"
+      },
+      "status": "in_progress"
+    },
+    {
+      "metric": "campaign_views",
+      "goal": 250000.0,
+      "current": {
+        "value": 300537,
+        "source": "simulated"
+      },
+      "status": "completed"
+    },
+    {
+      "metric": "sound_creates",
+      "goal": 1500.0,
+      "current": {
+        "value": 1481,
+        "source": "simulated"
+      },
+      "status": "in_progress"
+    },
+    {
+      "metric": "extra_streams",
+      "goal": 40000.0,
+      "current": {
+        "value": 39690,
+        "source": "simulated"
+      },
+      "status": "in_progress"
+    }
+  ],
+  "waves": [
+    {
+      "date": "2026-11-06",
+      "size": 3.0,
+      "timing": "followed"
+    },
+    {
+      "date": "2026-11-14",
+      "size": 1.0,
+      "timing": "followed"
+    }
+  ],
+  "lift": {
+    "extraStreamsPerDay": 1890,
+    "low": 1139,
+    "high": 2706,
+    "noClearEffect": false,
+    "source": "simulated"
+  },
+  "verdict": {
+    "kind": "final",
+    "computedAt": "2026-11-22T00:00:00",
+    "socialSize": "The campaign videos have 300,537 views in total: a big social reach.",
+    "conversion": {
+      "extraStreamsPerDay": 1890,
+      "low": 1139,
+      "high": 2706,
+      "noClearEffect": false,
+      "source": "simulated"
+    },
+    "situation": "scale",
+    "recommendation": "The videos reached many people and streams rose beyond doubt: put more budget into scaling this."
+  },
+  "influencers": {
+    "joined": 2,
+    "invited": 1,
+    "videos": 3
+  },
+  "sources": [
+    "simulated"
+  ]
+}

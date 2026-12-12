@@ -1,7 +1,7 @@
 # Lift Lab: notes for AI coding agents
 
 Put this file at the root of the Lift Lab repo and keep it current. Agents read it before every task.
-Scope source of truth: `doc/` (decision log MVP-01 to MVP-14, requirements, user stories, definition of done, system design).
+Scope source of truth: `doc/` (decision log MVP-01 to MVP-15, requirements, user stories, definition of done, system design).
 
 ## What we're building
 Lift Lab tells a label marketer how much of the money spent on a TikTok campaign turned into real streams, and where to put the next euro. Romania only. Scope = the team's label + influencer table (MVP-13):
@@ -25,30 +25,37 @@ Out of the MVP: AI generation, creator library page, per-creator playlists, paym
 Hackathon: Hackstage, 12–13 Dec 2026.
 
 ## Stack and commands
-- Front end and API routes: Next.js (TypeScript)  ·  Analysis: Python scripts (pandas, statsmodels)  ·  Database: Prisma, SQLite for the demo
-- Node version: [fill in]  ·  Python version: [fill in]
-- Install: `[fill in]`
-- Run the app: `[fill in, e.g. npm run dev]`
-- Migrate the database: `npx prisma migrate dev --name <change>`
-- Import and analyse: `[fill in, e.g. python -m python.jobs.run_analysis]`
-- Tests: `[fill in]` (must include `python/tests/test_lift_recovery.py`)
-- Seed demo data: `[fill in, e.g. python -m python.jobs.seed_demo]` (deterministic, simulated, MVP-14)
+- Front end and API routes: Next.js (TypeScript) in `src/dashboard`, hosted on Vercel  ·  Analysis: Python scripts (pandas, statsmodels) in `src/backend`  ·  Database: PostgreSQL on Neon via Prisma (MVP-15); one Neon branch per developer, `main` for the demo
+- Connection strings (see .env.example): DATABASE_URL = Neon pooled URL (app runtime on Vercel); DIRECT_URL = Neon direct URL (Prisma CLI migrations and the Python scripts). Both go in src/dashboard/.env and src/backend/.env; Vercel needs DATABASE_URL, DIRECT_URL, SESSION_SECRET, TIKTOK_*, LLM_API_KEY, APP_BASE_URL.
+- Node version: 22  ·  Python version: 3.11+
+- Install: `cd src/dashboard && npm install` and `cd src/backend && pip install -e ".[dev]"`
+- Run the app: `cd src/dashboard && npm run dev`
+- Migrate the database: `cd src/dashboard && npm run db:migrate -- --name <change>` (Job 2 only)
+- Import and analyse: `cd src/backend && python -m lift_lab.jobs.run_analysis --campaign-id <id>`
+- Tests: `cd src/dashboard && npm test` and `cd src/backend && python -m pytest -q` (includes `tests/test_lift_recovery.py`)
+- Seed demo data: `cd src/backend && python -m lift_lab.jobs.seed_demo` (add `--dry-run` to try it without a database; deterministic, simulated, MVP-14)
+- Deploy: Vercel project with Root Directory = src/dashboard; `npm install` runs `prisma generate` (postinstall). Migrations are NOT run in the Vercel build: Job 2 runs `npm run db:deploy` against Neon main after merging a migration.
 
 ## Architecture
 ```
-app/              Next.js screens: showcase, login, campaigns (sidebar + dashboard), campaigns/new, invite/[token] (influencer flow), api/ (chat, tiktok callback)
-lib/              TypeScript domain: decision rules, target status, CampaignExplainer (LLM + fake), Prisma client
-prisma/           schema.prisma + migrations/  (the ONLY place the schema changes)
-python/ports/     StreamSource, SoundUsageSource, VideoStatsSource (abstract classes)
-python/adapters/  chart source, chartex, tiktok display, simulated (the demo seed uses these)
-python/analysis/  waves.py, lift.py, timing.py
-python/jobs/      seed_demo.py, import_streams.py, import_sound_usage.py, import_videos.py, run_analysis.py (entry points: the only place adapters are chosen)
-python/tests/     test_lift_recovery.py
-data/cache/       cached API and chart responses; the demo runs from here
-doc/              decisions, requirements, user stories, definition of done, system design
+src/dashboard/app/(pages)/   Job 1: showcase, login, campaigns, campaigns/new, invite/[token]
+src/dashboard/components/    Job 1: sidebar, target cards, time bar, verdict boxes, chat panel UI
+src/dashboard/app/api/       Job 2: auth, campaigns, invites, dashboard, verdict
+src/dashboard/app/api/tiktok Job 4: TikTok Login Kit callback, video import
+src/dashboard/app/api/chat   Job 4: chatbot endpoint
+src/dashboard/lib/           Job 2: contracts.ts (API types), decision rules, target status, Prisma client
+src/dashboard/lib/ai/        Job 4: CampaignExplainer (LLM + fake)
+src/dashboard/prisma/        Job 2 ONLY: schema.prisma + migrations/ (the ONLY place the schema changes)
+src/backend/lift_lab/ports/           StreamSource, SoundUsageSource, VideoStatsSource (abstract classes)
+src/backend/lift_lab/adapters/        simulated (demo seed), chart source, chartex, tiktok display
+src/backend/lift_lab/analysis/        anomalies.py (videos -> waves), lift.py, timing.py, verdict.py, series.py
+src/backend/lift_lab/db/              writer.py (plain SQL INSERTs into the Prisma tables; never creates or alters tables)
+src/backend/lift_lab/jobs/            seed_demo.py, run_analysis.py, export_summary.py, demo_dataset.py (entry points: the only place adapters are chosen)
+src/backend/tests/           test_lift_recovery.py
 ```
+Work split and owners: https://claude.ai/artifact/4rnZDfCSa25AnaXwmsWFkR
 - **SRP** (one actor per module): import, lift analysis, decision rules and UI are separate.
-- **DIP:** analysis depends on `python/ports/`, never on adapters.
+- **DIP:** analysis depends on `src/backend/lift_lab/ports/`, never on adapters.
 - **Code first:** Prisma owns the schema. Python writes rows into Prisma's tables but never creates or alters tables.
 
 ## Data model (Prisma; change only with team agreement, and update this file)
@@ -67,7 +74,7 @@ doc/              decisions, requirements, user stories, definition of done, sys
 - **DailySoundUsage:** songId, date, platform (tiktok | instagram), creates, views?, source
 - **ControlSong:** campaignId, songId, reason, isWeak
 - **LiftEstimate:** campaignId, extraStreamsPerDay, low, high, method, computedAt
-- **Verdict:** campaignId, liftEstimateId, kind (intermediate | final), situation (boost | stop_change | scale | cut), reason, computedAt
+- **Verdict:** campaignId, liftEstimateId, kind (intermediate | final), situation (boost | stop_change | scale | cut), socialSize (box 1), reason (box 3), computedAt
 - **ChatThread:** campaignId, title, createdAt  ·  **ChatMessage:** threadId, role, content, quotedVerdictBox?, createdAt
 - `source` everywhere: kworb | chartex | tiktok | simulated
 
@@ -98,7 +105,8 @@ doc/              decisions, requirements, user stories, definition of done, sys
 - Don't add features outside the MVP scope (generation, posting for creators, library page, live releases) without a ticket.
 - Don't let the chatbot compute numbers. It explains what the analysis stored, names sources, and says when data is simulated.
 - Don't hand-type mock rows. Generate them with the simulator through the ports.
+- Don't use SQLite-only features or a local database file: everything runs on Neon Postgres (MVP-15).
 
 ## Demo safety
-- The main demo path runs offline from cached responses and the seeded SQLite database.
-- `main` is always ready to demo. Feature freeze 4 hours before the end.
+- The demo runs on the Vercel URL against the seeded Neon `main` branch. Neon scales to zero after 5 min idle: open the dashboard once before going on stage. Fallback: the recorded demo video.
+- `main` is always ready to demo and deploys to Vercel. Feature freeze 4 hours before the end.
