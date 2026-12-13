@@ -81,6 +81,25 @@ SPECS: tuple[RealDemoCampaignSpec, ...] = (
         use_chartex_for_spotify=False,  # Already has 609 real Spotify Top 200 rows across all 11 countries!
     ),
     RealDemoCampaignSpec(
+        key="ashe_stop_the_wedding",
+        campaign_title="Ashe – Stop The Wedding! (11-country TikTok breakout)",
+        song_title="Stop The Wedding!",
+        artist="Ashe",
+        spotify_id="7MOO89Qv9AV7VZkt5mcqA8",
+        start=date(2026, 12, 1),
+        duration_days=10,
+        views_goal=900_000,
+        sound_creates_goal=80_000,
+        extra_streams_goal=120_000,
+        creators=(
+            ("emma.edits", "emma@creators.gb", 0, 240_000, True),
+            ("luca.cuts", "luca@creators.it", 1, 165_000, True),
+            ("lena.sound", "lena@creators.de", 2, 190_000, True),
+            ("alex.ro.vibes", "alex@creators.ro", 3, 135_000, True),
+        ),
+        use_chartex_for_spotify=False,  # Has 275 real Spotify Top 200 rows across ALL 11 countries!
+    ),
+    RealDemoCampaignSpec(
         key="irina_rimes_sa_nu_uiti",
         campaign_title="Irina Rimes – Să nu uiți cât te-am iubit (December wave)",
         song_title="Să nu uiți cât te-am iubit",
@@ -212,6 +231,18 @@ def seed_real_demo_campaigns() -> None:
                         )
                         tt_count += 1
 
+                    if m.instagram_reels is not None and m.instagram_reels >= 0:
+                        cur.execute(
+                            """
+                            INSERT INTO daily_sound_usage (song_id, date, platform, creates, views, source)
+                            VALUES (%s, %s, 'instagram', %s, NULL, 'chartex')
+                            ON CONFLICT (song_id, date, platform) DO UPDATE
+                            SET creates = EXCLUDED.creates,
+                                source = 'chartex'
+                            """,
+                            (song_id, m.day, m.instagram_reels),
+                        )
+
                     if m.shazam_counts is not None and m.shazam_counts > 0:
                         shz_total += m.shazam_counts
 
@@ -247,19 +278,23 @@ def seed_real_demo_campaigns() -> None:
                         # Chartex youtube-views is global (worldwide), never attach it to a single country (RO).
                         yt_count += 1
 
-                # 4. Fetch real YouTube Autocomplete search keywords for RO.
+                # 4. Fetch real YouTube Autocomplete search keywords across target countries.
                 kw_query = f"{spec.artist.split('&')[0].strip()} {spec.song_title.split('(')[0].strip()}"
-                keywords = fetch_youtube_autocomplete(kw_query, "RO")
-                for rank_idx, kw in enumerate(keywords, start=1):
-                    cur.execute(
-                        """
-                        INSERT INTO song_keyword (id, song_id, country_code, keyword, rank, source)
-                        VALUES (%s, %s, 'RO', %s, %s, 'youtube_autocomplete')
-                        ON CONFLICT (song_id, country_code, keyword) DO UPDATE
-                        SET rank = EXCLUDED.rank, source = 'youtube_autocomplete'
-                        """,
-                        (stable_id(f"kw:{song_id}:RO:{kw}"), song_id, kw, rank_idx),
-                    )
+                kw_countries = ("RO",) if spec.use_chartex_for_spotify else tuple(cc for _, cc, _ in COUNTRY_SHARES)
+                total_kw = 0
+                for kw_cc in kw_countries:
+                    keywords = fetch_youtube_autocomplete(kw_query, kw_cc)
+                    for rank_idx, kw in enumerate(keywords, start=1):
+                        cur.execute(
+                            """
+                            INSERT INTO song_keyword (id, song_id, country_code, keyword, rank, source)
+                            VALUES (%s, %s, %s, %s, %s, 'youtube_autocomplete')
+                            ON CONFLICT (song_id, country_code, keyword) DO UPDATE
+                            SET rank = EXCLUDED.rank, source = 'youtube_autocomplete'
+                            """,
+                            (stable_id(f"kw:{song_id}:{kw_cc}:{kw}"), song_id, kw_cc, kw, rank_idx),
+                        )
+                        total_kw += 1
 
                 # 5. Create real-data campaign (`is_seeded = false` -> runs live cloud Huber GBR ML!).
                 campaign_id = stable_id(f"real-demo:{spec.key}")
@@ -332,6 +367,10 @@ def seed_real_demo_campaigns() -> None:
                         posted_at = datetime.combine(post_day, time(9, 0))
                         vid_id = stable_id(f"vid:{campaign_id}:{handle}")
                         tt_vid_id = f"demo_{spec.key}_{handle}"
+                        # Sound-level TikTok discovery URL (GDPR-safe per CLAUDE.md: stores no real creator profiles,
+                        # and opens real viral TikToks for this exact song when clicked in the live demo).
+                        tiktok_search_q = urllib.parse.quote(f"{spec.artist.split('&')[0].strip()} {spec.song_title.split('(')[0].strip()}")
+                        live_tiktok_url = f"https://www.tiktok.com/search/video?q={tiktok_search_q}"
                         cur.execute(
                             """
                             INSERT INTO video
@@ -344,8 +383,8 @@ def seed_real_demo_campaigns() -> None:
                                 inf_id,
                                 campaign_id,
                                 posted_at,
-                                f"https://www.tiktok.com/@{handle}/video/{tt_vid_id}",
-                                f"{spec.song_title} #liftlab_{spec.key}",
+                                live_tiktok_url,
+                                f"{spec.song_title} — {spec.artist} #liftlab_{spec.key}",
                             ),
                         )
                         cum_views = 0
@@ -386,7 +425,7 @@ def seed_real_demo_campaigns() -> None:
 
                 print(
                     f"Seeded {spec.campaign_title}: "
-                    f"Chartex tt={tt_count}d, sp={sp_count}d, yt={yt_count}d, shazam_30d={shz_total}, yt_keywords={len(keywords)}"
+                    f"Chartex tt={tt_count}d, sp={sp_count}d, yt={yt_count}d, shazam_30d={shz_total}, yt_keywords={total_kw}"
                 )
 
         conn.commit()
