@@ -21,7 +21,7 @@ export const ANALYST_TOOLS = [
       "Daily Spotify streams of the campaign song in one country, from 14 days before the campaign start to today. " +
       "Each day has: phase (before | during | after the campaign), streams, expectedWithoutCampaign (what the matched control songs " +
       "say the song would have streamed anyway; null when no comparison is available), extraStreams (streams minus expected, campaign days only), " +
-      "chartRank, unusualJump (the chart model flagged a day-to-day jump larger than usual) and tiktokViews. Missing days are missing, never zero.",
+      "chartRank, unusualJump (the chart model flagged a day-to-day jump larger than usual) and tiktokViews (that day's views in this country only; never add them up). Missing days are missing, never zero.",
     input_schema: {
       type: "object",
       properties: {
@@ -61,7 +61,7 @@ export const ANALYST_TOOLS = [
     description:
       "The campaign's TikTok posting days: posts per day, views so far on those posts, and the stored waves with their timing check " +
       "(followed = streams rose in the 3 days after compared with the 3 days before; came_first = streams were already rising; no_change). " +
-      "Views are social reach, never streams.",
+      "totalViewsOnCampaignPosts is the same total verdict box 1 uses. Views are social reach, never streams.",
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
     strict: true,
   },

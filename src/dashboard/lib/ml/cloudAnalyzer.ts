@@ -18,7 +18,7 @@ const note = "Spotify chart observations versus matched local controls. Observat
   "GBR flags next-day anomalies only after " + TRAINED_THROUGH + ". TikTok geography and search volumes are unavailable. " +
   "YouTube suggestions are local autocomplete results. Only verified one-day YouTube counts are shown separately.";
 
-const SOCIAL_SOURCES: DataSource[] = ["tiktok", "chartex", "simulated"];
+export const SOCIAL_SOURCES: DataSource[] = ["tiktok", "chartex", "simulated"];
 export const CHART_SOURCES: DataSource[] = ["kworb", "spotify_charts", "kaggle", "chartex"];
 
 export async function runCloudCampaignAnalysis(campaignId: string, now = new Date()) {

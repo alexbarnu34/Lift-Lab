@@ -2,7 +2,7 @@ import type { CampaignGeoLiftView, CountryDailyPoint, DataSource } from "@/lib/c
 import { db } from "@/lib/db";
 import { InvalidRequestError, NotFoundError } from "@/lib/errors";
 import { getCampaignGeoLift } from "@/lib/geolift";
-import { CHART_SOURCES } from "@/lib/ml/cloudAnalyzer";
+import { CHART_SOURCES, SOCIAL_SOURCES } from "@/lib/ml/cloudAnalyzer";
 import { DAY, iso, measureMarket, PRE_DAYS, windowFor, type Observation } from "@/lib/ml/measurement";
 
 /**
@@ -126,7 +126,10 @@ export class CampaignEvidence {
     });
     const ids = [this.campaign.songId, ...controls.map((control) => control.songId)];
     const rows = await this.loadRomaniaStreams(ids);
-    const movement = (songId: string) => describeMovement(rows.filter((row) => row.songId === songId), this.campaign);
+    const movement = (songId: string) => {
+      const own = rows.filter((row) => row.songId === songId);
+      return { ...describeMovement(own, this.campaign), source: [...new Set(own.map((row) => row.source))].join("+") || null };
+    };
     return {
       countryCode: ROMANIA,
       campaignSong: movement(this.campaign.songId),
@@ -138,16 +141,19 @@ export class CampaignEvidence {
         isWeakMatch: control.isWeak,
         ...movement(control.songId),
       })),
-      source: rows[0]?.source ?? null,
     };
   }
 
-  /** Posting days, views so far and the timing check of each wave. Never streams per video. */
+  /**
+   * Posting days, views so far and the timing check of each wave. Never streams per video.
+   * Counts views exactly like the verdict (assessCampaign): latest snapshot per post, taken after posting and before
+   * the campaign end, social sources only. The total is given ready-made so the model never adds rows up itself.
+   */
   async postingDays() {
-    const until = new Date(Math.min(this.campaign.end, this.campaign.now.getTime() + 1));
+    const until = Math.min(this.campaign.end, this.campaign.now.getTime() + 1);
     const videos = await db.video.findMany({
-      where: { campaignId: this.campaign.id, postedAt: { gte: new Date(this.campaign.start), lt: until } },
-      include: { snapshots: { where: { capturedAt: { lt: until } }, orderBy: { capturedAt: "desc" }, take: 1 } },
+      where: { campaignId: this.campaign.id, source: { in: SOCIAL_SOURCES }, postedAt: { gte: new Date(this.campaign.start), lt: new Date(until) } },
+      include: { snapshots: { where: { source: { in: SOCIAL_SOURCES }, capturedAt: { lt: new Date(until) } }, orderBy: { capturedAt: "desc" } } },
       orderBy: { postedAt: "asc" },
     });
     const byDay = new Map<string, { date: string; posts: number; viewsSoFar: number; postsWithoutViews: number; sources: Set<DataSource> }>();
@@ -156,17 +162,23 @@ export class CampaignEvidence {
       const day = byDay.get(date) ?? { date, posts: 0, viewsSoFar: 0, postsWithoutViews: 0, sources: new Set<DataSource>() };
       byDay.set(date, day);
       day.posts += 1;
-      const latest = video.snapshots[0];
+      const latest = video.snapshots.find((snapshot) => snapshot.capturedAt >= video.postedAt);
       if (latest) day.viewsSoFar += latest.views;
       else day.postsWithoutViews += 1;
       day.sources.add(latest?.source ?? video.source);
     }
+    const days = [...byDay.values()];
+    const complete = days.length > 0 && days.every((day) => day.postsWithoutViews === 0);
     const waves = await db.wave.findMany({
       where: { campaignId: this.campaign.id }, include: { timingCheck: true }, orderBy: { date: "asc" },
     });
+    const sources = new Set(days.flatMap((day) => [...day.sources]));
     return {
-      postingDays: [...byDay.values()].map(({ sources, ...day }) => ({ ...day, source: [...sources].join("+") })),
       totalPosts: videos.length,
+      // Null when a post has no view count yet: the verdict then waits for social data instead of using a partial total.
+      totalViewsOnCampaignPosts: complete ? days.reduce((sum, day) => sum + day.viewsSoFar, 0) : null,
+      source: [...sources].join("+") || null,
+      postingDays: days.map(({ sources: daySources, ...day }) => ({ ...day, source: [...daySources].join("+") })),
       waves: waves.map((wave) => ({ date: iso(wave.date.getTime()), size: wave.size, timing: wave.timingCheck?.result ?? null })),
     };
   }
