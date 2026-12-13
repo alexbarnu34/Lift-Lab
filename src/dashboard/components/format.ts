@@ -64,6 +64,7 @@ export const SOURCE_TEXT: Record<DataSource, string> = {
   chartex: "Chartex",
   tiktok: "TikTok",
   simulated: "simulated data",
+  spotify_charts: "Spotify Charts (Daily Top Songs)",
   kaggle: "Kaggle (Spotify daily top 50)",
 };
 

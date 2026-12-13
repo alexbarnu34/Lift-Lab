@@ -4,6 +4,7 @@ for zero-Python cloud execution inside Next.js on Vercel.
 """
 from __future__ import annotations
 
+import csv
 import json
 import math
 from collections import defaultdict
@@ -19,6 +20,7 @@ from lift_lab.jobs.fetch_real_history import BUNDLE, TARGET_COUNTRIES
 
 COUNTRY_LIST = list(TARGET_COUNTRIES.keys())
 MODEL_METHOD = "spotify_gbr_next_day_v2"
+SPOTIFY_1Y_CSV = Path(__file__).resolve().parents[2] / "data" / "cache" / "spotify_1y_11countries.csv"
 LOCAL_JOBLIB_PATH = Path(__file__).resolve().parents[2] / "models" / "chart_trend_gbr.joblib"
 CLOUD_JSON_PATH = (
     Path(__file__).resolve().parents[3] / "dashboard" / "lib" / "ml" / "trained_chart_gbr.json"
@@ -47,17 +49,42 @@ def build_feature_vector(
     ]
 
 
-def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
-    path = bundle_path or BUNDLE
-    payload = json.loads(path.read_text(encoding="utf-8"))
-
-    # Group daily rows by (spotify_id, country_code) ordered by date.
+def _load_spotify_series(source_path: Path) -> dict[tuple[str, str], list[tuple[date, int, int | None]]]:
     by_track_cc: dict[tuple[str, str], list[tuple[date, int, int | None]]] = defaultdict(list)
-    for sid, cc, iso_day, sp_streams, sp_rank, yt_views, yt_rank in payload["daily_rows"]:
+    if source_path.suffix.lower() == ".csv":
+        with source_path.open("r", encoding="utf-8", errors="ignore", newline="") as handle:
+            for row in csv.DictReader(handle):
+                cc = (row.get("country") or "").strip().upper()
+                if cc not in TARGET_COUNTRIES:
+                    continue
+                uri = (row.get("uri") or "").strip()
+                day_str = (row.get("date") or "").strip()
+                if not uri or not day_str:
+                    continue
+                try:
+                    streams = int(float(row["streams"]))
+                    rank = int(float(row["rank"]))
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if streams <= 0:
+                    continue
+                sid = uri.rsplit(":", 1)[-1]
+                by_track_cc[(sid, cc)].append((date.fromisoformat(day_str), streams, rank if rank > 0 else None))
+        return by_track_cc
+
+    payload = json.loads(source_path.read_text(encoding="utf-8"))
+    for sid, cc, iso_day, sp_streams, sp_rank, _yt_views, _yt_rank in payload["daily_rows"]:
         total = sp_streams or 0
         if total <= 0:
             continue
         by_track_cc[(sid, cc)].append((date.fromisoformat(iso_day), total, sp_rank))
+    return by_track_cc
+
+
+def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
+    path = bundle_path or (SPOTIFY_1Y_CSV if SPOTIFY_1Y_CSV.exists() else BUNDLE)
+    print(f"Loading Spotify-only training data from {path.name}...")
+    by_track_cc = _load_spotify_series(path)
 
     X_rows: list[list[float]] = []
     y_rows: list[float] = []
@@ -91,7 +118,37 @@ def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
     train = np.array([day <= cutoff for day in days])
     print(f"Spotify transitions: {train.sum()} train, {(~train).sum()} held out")
 
+    # Pass 1: fit a robust Huber GBR so viral/campaign spike days don't skew the baseline.
+    X_train = X[train]
+    y_train = y[train]
+    pass1 = GradientBoostingRegressor(
+        loss="huber",
+        alpha=0.85,
+        n_estimators=60,
+        max_depth=3,
+        learning_rate=0.07,
+        min_samples_leaf=10,
+        subsample=0.85,
+        random_state=42,
+    )
+    pass1.fit(X_train, y_train)
+    pass1_residuals = y_train - pass1.predict(X_train)
+    pass1_med = float(np.median(pass1_residuals))
+    pass1_mad = float(np.median(np.abs(pass1_residuals - pass1_med)))
+    pass1_scale = max(0.05, 1.4826 * pass1_mad)
+    trim_threshold = 2.5
+    organic_mask = np.abs(pass1_residuals - pass1_med) <= trim_threshold * pass1_scale
+    trimmed_count = int((~organic_mask).sum())
+    print(
+        f"Pass 1 outlier trim: kept {int(organic_mask.sum())} organic days, "
+        f"ignored {trimmed_count} boosted/spike days ({100.0 * trimmed_count / len(y_train):.2f}%, "
+        f"|res| > {trim_threshold} * {pass1_scale:.4f})"
+    )
+
+    # Pass 2: train final robust organic baseline strictly on non-boosted days.
     gbr = GradientBoostingRegressor(
+        loss="huber",
+        alpha=0.9,
         n_estimators=75,
         max_depth=3,
         learning_rate=0.07,
@@ -99,10 +156,10 @@ def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
         subsample=0.85,
         random_state=42,
     )
-    gbr.fit(X[train], y[train])
+    gbr.fit(X_train[organic_mask], y_train[organic_mask])
 
     preds = gbr.predict(X)
-    residuals = (y - preds)[train]
+    residuals = (y_train - preds[train])[organic_mask]
     holdout = y[~train]
     error = holdout - preds[~train]
     metrics = {
@@ -113,14 +170,14 @@ def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
         "flatBaselineMae": round(float(np.mean(abs(holdout))), 6),
     }
     print(metrics)
-    # Robust MAD-based residual scale so massive viral spikes don't inflate normal noise threshold.
+    # Robust MAD-based residual scale on organic days so viral spikes don't inflate normal noise threshold.
     mad = float(np.median(np.abs(residuals - np.median(residuals))))
     residual_std = round(max(0.05, 1.4826 * mad), 5)
 
     LOCAL_JOBLIB_PATH.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump({"model": gbr, "residual_std": residual_std, "countries": COUNTRY_LIST}, LOCAL_JOBLIB_PATH)
 
-    init_pred = float(gbr.init_.constant_[0][0])
+    init_pred = float(np.asarray(gbr.init_.constant_).ravel()[0])
     trees_json: list[dict[str, Any]] = []
     for est_row in gbr.estimators_:
         tree = est_row[0].tree_
@@ -136,7 +193,12 @@ def train_and_export_model(bundle_path: Path | None = None) -> dict[str, Any]:
 
     exported = {
         "method": MODEL_METHOD,
-        "trainedTransitions": int(train.sum()),
+        "loss": "huber",
+        "trainedTransitions": int(organic_mask.sum()),
+        "totalTrainTransitions": int(train.sum()),
+        "trimmedBoostedRows": trimmed_count,
+        "trimmedBoostedShare": round(trimmed_count / len(y_train), 4),
+        "trimThresholdMad": trim_threshold,
         "trainedThrough": cutoff.isoformat(),
         "holdout": metrics,
         "countries": COUNTRY_LIST,

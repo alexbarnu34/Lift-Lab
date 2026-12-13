@@ -13,3 +13,4 @@ venv/
 .vercel/
 src/backend/data/cache/
 src/backend/models/*.joblib
+spotify/
