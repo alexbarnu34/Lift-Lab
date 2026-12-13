@@ -19,6 +19,7 @@ const note = "Spotify chart observations versus matched local controls. Observat
   "YouTube suggestions are local autocomplete results. Only verified one-day YouTube counts are shown separately.";
 
 const SOCIAL_SOURCES: DataSource[] = ["tiktok", "simulated"];
+const CHART_SOURCES: DataSource[] = ["kworb", "spotify_charts", "kaggle", "chartex"];
 
 export async function runCloudCampaignAnalysis(campaignId: string, now = new Date()) {
   return db.$transaction(async tx => {
@@ -44,7 +45,7 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
     const finished = window.until >= window.end;
     if (!finished && window.until > window.start) {
       const latest = await tx.songCountryDaily.findFirst({
-        where: { countryCode: "RO", source: { in: ["kworb", "spotify_charts"] }, spotifyStreams: { gt: 0 },
+        where: { countryCode: "RO", source: { in: CHART_SOURCES }, spotifyStreams: { gt: 0 },
           date: { gte: new Date(window.until - 3 * DAY), lt: new Date(window.until) } },
         orderBy: { date: "desc" }, select: { date: true },
       });
@@ -52,14 +53,14 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
     }
     const date = { gte: new Date(window.start - PRE_DAYS * DAY), lt: new Date(window.until) };
     const target = await tx.songCountryDaily.findMany({
-      where: { songId, source: { in: ["kworb", "spotify_charts"] }, date,
+      where: { songId, source: { in: CHART_SOURCES }, date,
         OR: [{ spotifyStreams: { gt: 0 } }, { youtubeWindowDays: { gt: 0 } }] }, orderBy: [{ countryCode: "asc" }, { date: "asc" }],
     });
     const markets = [...new Set(target.map(r => r.countryCode))];
     const eligible = markets.filter(cc => target.some(r =>
       r.countryCode === cc && r.date.getTime() === window.until - DAY && r.spotifyStreams && window.until >= window.start + 3 * DAY));
     const controls = eligible.length ? await tx.songCountryDaily.findMany({
-      where: { date, source: { in: ["kworb", "spotify_charts"] }, countryCode: { in: eligible }, spotifyStreams: { gt: 0 },
+      where: { date, source: { in: CHART_SOURCES }, countryCode: { in: eligible }, spotifyStreams: { gt: 0 },
         songId: { not: songId }, song: { artist: { not: campaign.song.artist, mode: "insensitive" } } },
       select: { songId: true, countryCode: true, date: true, spotifyStreams: true, source: true },
       orderBy: [{ songId: "asc" }, { date: "asc" }],

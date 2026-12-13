@@ -39,9 +39,9 @@ def import_chartex_sound_to_neon(
             for row in rows:
                 cur.execute(
                     """
-                    INSERT INTO daily_sound_usage (id, song_id, day, platform, creates, views, source)
-                    VALUES (gen_random_uuid()::text, %s, %s, %s, %s, %s, 'chartex')
-                    ON CONFLICT (song_id, day, platform) DO UPDATE
+                    INSERT INTO daily_sound_usage (song_id, date, platform, creates, views, source)
+                    VALUES (%s, %s, %s, %s, %s, 'chartex')
+                    ON CONFLICT (song_id, date, platform) DO UPDATE
                     SET creates = EXCLUDED.creates,
                         views = COALESCE(EXCLUDED.views, daily_sound_usage.views),
                         source = 'chartex'

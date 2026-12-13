@@ -125,13 +125,28 @@ class ChartexSoundUsageSource(SoundUsageSource):
         start: date,
         end: date,
         *,
-        endpoint_template: str = "tiktok-sounds/{sound_id}/stats/",
+        source_platform: str = "spotify",
+        country_metrics: bool = True,
+        endpoint_template: str = "songs/{platform_id}/{platform}/stats/all/",
     ) -> list[ChartexDailyMetrics]:
-        """Fetch daily sound-level + cross-platform metrics from Chartex for one sound ID."""
-        days_span = max(1, (end - start).days + 1)
+        """Fetch daily sound-level + cross-platform metrics from Chartex for one song/sound ID.
+
+        Uses the official Chartex Songs Historical Stats endpoint:
+            GET /external/v1/songs/{platform_id}/{platform}/stats/all/?mode=daily&limit_by_latest_days=...
+        """
+        days_span = max(1, (date.today() - start).days + 2)
+        params: dict[str, Any] = {
+            "mode": "daily",
+            "limit_by_latest_days": min(days_span, 180),
+        }
+        if country_metrics:
+            params["country_metrics"] = "true"
         payload = self._request_json(
-            endpoint_template.format(sound_id=urllib.parse.quote(sound_id, safe="")),
-            params={"limit_by_latest_days": days_span},
+            endpoint_template.format(
+                platform_id=urllib.parse.quote(sound_id, safe=""),
+                platform=urllib.parse.quote(source_platform, safe=""),
+            ),
+            params=params,
         )
         entries = _extract_stat_entries(payload)
         rows: list[ChartexDailyMetrics] = []
@@ -145,7 +160,8 @@ class ChartexSoundUsageSource(SoundUsageSource):
                 continue
             if day < start or day > end:
                 continue
-            countries = tuple(c for c in (entry.get("countries") or []) if isinstance(c, dict))
+            raw_countries = entry.get("country_metrics") or entry.get("countries") or []
+            countries = tuple(c for c in raw_countries if isinstance(c, dict))
             rows.append(
                 ChartexDailyMetrics(
                     day=day,
