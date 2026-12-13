@@ -9,6 +9,7 @@ import type {
   ChatThreadView,
   CreateCampaignRequest,
   CreateCampaignResponse,
+  VerdictAssessment,
   VerdictKind,
   VerdictView,
 } from "@/lib/contracts";
@@ -38,6 +39,8 @@ export const getCatalogSongs = (q?: string) =>
 export const createCampaign = (body: CreateCampaignRequest) =>
   postJson<CreateCampaignResponse>("/api/campaigns", body);
 export const sendChat = (body: ChatRequest) => postJson<ChatResponse>("/api/chat", body);
+export const getVerdictAssessment = (campaignId: string, kind: VerdictKind) =>
+  postJson<VerdictAssessment>("/api/chat/assessment", { campaignId, kind });
 export const getChatThreads = (campaignId: string) =>
   requestJson<ChatThreadSummary[]>(`/api/chat/threads?campaignId=${encodeURIComponent(campaignId)}`);
 export const getChatThread = (threadId: string) =>

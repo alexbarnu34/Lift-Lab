@@ -12,7 +12,7 @@ Lift Lab tells a label marketer how much of the money spent on a TikTok campaign
 3. Create campaign: title, song, artist, start date + duration, 4 targets with goals, influencer emails → invite links.
 4. Dashboard: influencers joined / pending, each with a dropdown of their TikToks filtered by the campaign hashtag; 4 target cards with status (not started | in progress | completed, calculated, not stored); time bar of the campaign; button for an intermediate verdict.
 5. Verdict: 3 boxes (social size, conversion = lift with range, recommendation = one of 4 situations: boost, stop or change, scale, cut early). Shown automatically when the campaign ends.
-6. AI chatbot panel (opened/closed by a button): answers from the campaign's stored data; "reply" on a verdict box quotes it. Chat history under campaigns (cut first if time runs short).
+6. AI chatbot panel (opened/closed by a button): an analyst agent that reads the campaign's stored results plus its evidence through read-only tools (daily streams from 14 days before the start, control songs, posting days, what-if re-run) and forms its own assessment; "reply" on a verdict box quotes it. It also writes verdict box 3's text once per verdict (the situation itself stays the fixed rule's). Chat history under campaigns (cut first if time runs short).
 
 **Influencer view:** invite link → "Login with TikTok" (sandbox, scope `video.list`) → consent screen listing the fields we read → confirmation.
 
@@ -48,7 +48,7 @@ src/dashboard/app/api/       Job 2: auth, campaigns, invites, dashboard, verdict
 src/dashboard/app/api/tiktok Job 4: TikTok Login Kit callback, video import
 src/dashboard/app/api/chat   Job 4: chatbot endpoint
 src/dashboard/lib/           Job 2: contracts.ts (API types), decision rules, target status, Prisma client
-src/dashboard/lib/ai/        Job 4: CampaignExplainer (LLM + fake)
+src/dashboard/lib/ai/        Job 4: CampaignExplainer (LLM agent loop + fake), CampaignEvidence + analystTools (read-only tools), verdictAssessment (box 3 text)
 src/dashboard/prisma/        Job 2 ONLY: schema.prisma + migrations/ (the ONLY place the schema changes)
 src/backend/lift_lab/ports/           StreamSource, SoundUsageSource, VideoStatsSource (abstract classes)
 src/backend/lift_lab/adapters/        simulated (demo seed), chart source, chartex, tiktok display
@@ -117,7 +117,7 @@ Work split and owners: https://claude.ai/artifact/4rnZDfCSa25AnaXwmsWFkR
 - Don't commit secrets. Keys live in `.env`; `.env.example` lists the names.
 - Don't present a per-clip stream count. We report campaign lift with a range.
 - Don't add features outside the MVP scope (generation, posting for creators, library page, live releases) without a ticket.
-- Don't let the chatbot compute numbers. It explains what the analysis stored, names sources, and says when data is simulated.
+- Don't let the chatbot compute numbers. It may investigate through the read-only tools in `lib/ai/analystTools.ts` and give its own assessment, but every number comes from the summary or a tool result computed in code; it names sources, says when data is simulated, and never changes the stored verdict (the situation comes from the fixed rule).
 - Don't hand-type mock rows. Generate them with the simulator through the ports.
 - Don't use SQLite-only features or a local database file: everything runs on Neon Postgres (MVP-15).
 

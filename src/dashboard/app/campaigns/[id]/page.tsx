@@ -185,7 +185,7 @@ export default function CampaignDashboardPage({ params }: { params: Promise<{ id
               {verdict.kind === "error" && <p className="banner" role="alert">{verdict.message}</p>}
               {verdict.kind === "shown" && (
                 <VerdictBoxes
-                  verdict={verdict.verdict} onReply={chat.reply}
+                  campaignId={id} verdict={verdict.verdict} onReply={chat.reply}
                   geo={geoLift.state.kind === "ready" ? geoLift.state.geo : null}
                   onSeeCities={openCities}
                 />
