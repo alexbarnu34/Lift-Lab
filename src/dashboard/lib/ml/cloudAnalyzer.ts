@@ -19,7 +19,7 @@ const note = "Spotify chart observations versus matched local controls. Observat
   "YouTube suggestions are local autocomplete results. Only verified one-day YouTube counts are shown separately.";
 
 const SOCIAL_SOURCES: DataSource[] = ["tiktok", "simulated"];
-const CHART_SOURCES: DataSource[] = ["kworb", "spotify_charts", "kaggle", "chartex"];
+export const CHART_SOURCES: DataSource[] = ["kworb", "spotify_charts", "kaggle", "chartex"];
 
 export async function runCloudCampaignAnalysis(campaignId: string, now = new Date()) {
   return db.$transaction(async tx => {

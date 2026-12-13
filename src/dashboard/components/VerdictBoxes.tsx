@@ -7,8 +7,10 @@ import { SURPRISING_SITUATIONS, formatDate, formatInteger, formatSigned } from "
 import { ReplyButton } from "./ReplyButton";
 import { useCountUp } from "./motion";
 import { SourceTag } from "./SourceTag";
+import { useVerdictAssessment } from "./useVerdictAssessment";
 
 interface VerdictBoxesProps {
+  campaignId: string;
   verdict: VerdictView;
   onReply: (quotedText: string) => void;
   /** City and influencer results behind the verdict; null when the campaign has none yet. */
@@ -69,12 +71,15 @@ function RangeChart({ lift }: { lift: LiftRange }) {
 }
 
 
-export function VerdictBoxes({ verdict, onReply, geo = null, onSeeCities }: VerdictBoxesProps) {
+export function VerdictBoxes({ campaignId, verdict, onReply, geo = null, onSeeCities }: VerdictBoxesProps) {
   const lift = verdict.conversion;
   const situation = SITUATION_TEXT[verdict.situation];
   const isFinal = verdict.kind === "final";
   const conversionText = conversionSentence(lift);
   const countedLift = useCountUp(lift.noClearEffect ? null : lift.extraStreamsPerDay);
+  // Box 3's text: the analyst's own read of the evidence once it is written; the rule's sentence until then.
+  const assessment = useVerdictAssessment(campaignId, verdict);
+  const recommendationText = assessment.kind === "ready" ? assessment.text : verdict.recommendation;
 
   const viewBringers = (geo?.attribution?.influencers ?? [])
     .slice()
@@ -85,7 +90,7 @@ export function VerdictBoxes({ verdict, onReply, geo = null, onSeeCities }: Verd
   const quotes = {
     social: `Social size: ${verdict.socialSize}`,
     conversion: `Conversion: ${conversionText}`,
-    recommendation: `Recommendation (${situation.label}): ${verdict.recommendation}`,
+    recommendation: `Recommendation (${situation.label}): ${recommendationText}`,
   };
 
   return (
@@ -155,7 +160,11 @@ export function VerdictBoxes({ verdict, onReply, geo = null, onSeeCities }: Verd
           <ReplyButton boxName="the recommendation" quote={quotes.recommendation} onReply={onReply} />
           <h3 className="box__label"><span className="box__index">3</span>Recommendation</h3>
           <p className="box__big box__big--accent">{situation.label}</p>
-          <p className="box__text">{verdict.recommendation}</p>
+          <p className="box__text">{recommendationText}</p>
+          {assessment.kind === "ready" && (
+            <p className="box__note">Written by the AI analyst after reading the daily streams, control songs and posts. Rule: {verdict.recommendation}</p>
+          )}
+          {assessment.kind === "loading" && <p className="box__note" aria-live="polite">The AI analyst is checking the evidence…</p>}
           <div className="quadrant" role="img" aria-label={`${situation.label} is one of four situations: social size against conversion.`}>
             {QUADRANT.map((cell) => (
               <span key={cell.situation} className="quadrant__cell" aria-current={cell.situation === verdict.situation ? "true" : undefined}>

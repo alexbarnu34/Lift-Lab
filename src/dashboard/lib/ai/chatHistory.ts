@@ -15,6 +15,8 @@ export class ChatThreadNotFoundError extends NotFoundError {
 }
 
 export interface ChatExchange {
+  /** Title for a new thread; defaults to the question. */
+  title?: string;
   question: string;
   quotedVerdictBox?: string;
   answer: string;
@@ -43,7 +45,7 @@ export class DatabaseChatHistory implements ChatHistory {
     return db.$transaction(async (tx) => {
       const id =
         threadId ??
-        (await tx.chatThread.create({ data: { campaignId, title: toThreadTitle(exchange.question) } })).id;
+        (await tx.chatThread.create({ data: { campaignId, title: exchange.title ?? toThreadTitle(exchange.question) } })).id;
       // Two inserts so createdAt orders the question before the answer.
       await tx.chatMessage.create({
         data: { threadId: id, role: "user", content: exchange.question, quotedVerdictBox: exchange.quotedVerdictBox },
