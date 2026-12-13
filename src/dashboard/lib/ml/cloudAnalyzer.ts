@@ -18,7 +18,7 @@ const note = "Spotify chart observations versus matched local controls. Observat
   "GBR flags next-day anomalies only after " + TRAINED_THROUGH + ". TikTok geography and search volumes are unavailable. " +
   "YouTube suggestions are local autocomplete results. Only verified one-day YouTube counts are shown separately.";
 
-const SOCIAL_SOURCES: DataSource[] = ["tiktok", "simulated"];
+export const SOCIAL_SOURCES: DataSource[] = ["tiktok", "chartex", "simulated"];
 export const CHART_SOURCES: DataSource[] = ["kworb", "spotify_charts", "kaggle", "chartex"];
 
 export async function runCloudCampaignAnalysis(campaignId: string, now = new Date()) {
@@ -88,9 +88,20 @@ export async function runCloudCampaignAnalysis(campaignId: string, now = new Dat
       if (cc === "RO" || results.get(cc)?.summary) continue;
       results.set(cc, measureSimulatedMarket(panel, cc, window));
     }
-    const ro = results.get("RO")!;
+    const roCandidate = results.get("RO")!;
+    const ro =
+      roCandidate.status === "ready"
+        ? roCandidate
+        : ([...results.values()]
+            .filter(r => r.status === "ready" && r.summary)
+            .sort((a, b) => (b.summary!.extraStreamsPerDay ?? 0) - (a.summary!.extraStreamsPerDay ?? 0))[0] ??
+          roCandidate);
     const { waves, views, status, situation } = assessCampaign(ro, campaign.videos, window);
-    const socialSource: DataSource = campaign.videos.some(v => v.source === "simulated") ? "simulated" : "tiktok";
+    const socialSource: DataSource = campaign.videos.every(v => v.source === "chartex")
+      ? "chartex"
+      : campaign.videos.some(v => v.source === "simulated")
+        ? "simulated"
+        : "tiktok";
     // TikTok audience by country: per-post daily views in each market (simulated in the demo), up to today.
     const viewsByCountry = new Map<string, Map<number, number>>();
     const people = new Map<string, InfluencerViews>();

@@ -66,6 +66,7 @@ test("analyst evidence: streams before and during, controls, what-if re-run and 
     assert.deepEqual(controls.controls.map(c => c.songId), ["a", "b", "c", "d"]);
     assert.ok(controls.controls.every(c => c.changePercent === 0 && c.chartDaysBefore === 14 && c.chartDaysDuring === 7));
     assert.equal(controls.campaignSong.changePercent, 20);
+    assert.ok(controls.controls.every(c => c.source === "spotify_charts"));
 
     const whatIf = await evidence.liftWithoutControl("a");
     assert.equal(whatIf.original.extraStreamsPerDay, 2000);
@@ -79,9 +80,13 @@ test("analyst evidence: streams before and during, controls, what-if re-run and 
       campaignId, tiktokVideoId: "v", influencerId: person.id, postedAt: date(0), shareUrl: "", description: "", linkedBy: "manual", source: "tiktok",
     } });
     await db.videoSnapshot.create({ data: { videoId: video.id, capturedAt: date(6), views: 200000, likes: 0, comments: 0, shares: 0, source: "tiktok" } });
-    assert.deepEqual((await evidence.postingDays()).postingDays, [
+    const posting = await evidence.postingDays();
+    assert.deepEqual(posting.postingDays, [
       { date: "2025-01-01", posts: 1, viewsSoFar: 200000, postsWithoutViews: 0, source: "tiktok" },
     ]);
+    // The same total the verdict uses for box 1.
+    assert.equal(posting.totalViewsOnCampaignPosts, 200000);
+    assert.match((await getLatestVerdict(owner.id, campaignId, "final")).socialSize, /^200,000 /);
 
     // No LLM key: box 3 keeps the rule's sentence. A stored analyst read is reused, not rewritten.
     const empty = await assessVerdict(owner.id, campaignId, "final", new Date());
