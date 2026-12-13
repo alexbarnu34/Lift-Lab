@@ -68,7 +68,11 @@ class DisabledInviteMailer implements InviteMailer {
 }
 
 export function createInviteMailer(): InviteMailer {
-  const user = process.env.GMAIL_USER;
+  const user = process.env.GMAIL_USER?.trim();
   const appPassword = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "");
-  return user && appPassword ? new GmailInviteMailer(user, appPassword) : new DisabledInviteMailer();
+  if (user && appPassword) return new GmailInviteMailer(user, appPassword);
+  // Logged so a missing setting shows up in the terminal or the Vercel function logs instead of failing silently.
+  const missing = [user ? null : "GMAIL_USER", appPassword ? null : "GMAIL_APP_PASSWORD"].filter(Boolean).join(" and ");
+  console.warn(`Invite emails are off: ${missing} not set. The invite links are only shown on screen.`);
+  return new DisabledInviteMailer();
 }
