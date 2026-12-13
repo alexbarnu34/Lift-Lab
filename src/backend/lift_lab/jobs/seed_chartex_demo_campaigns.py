@@ -103,6 +103,21 @@ SPECS: tuple[RealDemoCampaignSpec, ...] = (
 
 LAUNCH_CURVE: tuple[float, ...] = (1.0, 0.72, 0.45, 0.25, 0.16, 0.11, 0.08, 0.06, 0.05, 0.04)
 
+# Per-country TikTok audience split for demo creators (city = country name, matching cloudAnalyzer.ts).
+COUNTRY_SHARES: tuple[tuple[str, str, float], ...] = (
+    ("Romania", "RO", 0.56),
+    ("Italy", "IT", 0.10),
+    ("Germany", "DE", 0.08),
+    ("Spain", "ES", 0.07),
+    ("United Kingdom", "GB", 0.06),
+    ("Austria", "AT", 0.04),
+    ("France", "FR", 0.03),
+    ("United States", "US", 0.025),
+    ("Netherlands", "NL", 0.015),
+    ("Belgium", "BE", 0.01),
+    ("Ireland", "IE", 0.01),
+)
+
 
 def fetch_youtube_autocomplete(query: str, country_code: str = "RO") -> list[str]:
     url = (
@@ -350,7 +365,8 @@ def seed_real_demo_campaigns() -> None:
                             snap_day = post_day + timedelta(days=offset)
                             if snap_day > spec.start + timedelta(days=spec.duration_days):
                                 break
-                            cum_views += int(round(base_views * mult))
+                            day_views = int(round(base_views * mult))
+                            cum_views += day_views
                             cur.execute(
                                 """
                                 INSERT INTO video_snapshot
@@ -367,6 +383,18 @@ def seed_real_demo_campaigns() -> None:
                                     int(cum_views * 0.015),
                                 ),
                             )
+                            for city_name, cc, share in COUNTRY_SHARES:
+                                c_views = max(1, int(round(day_views * share)))
+                                cur.execute(
+                                    """
+                                    INSERT INTO video_city_daily_view
+                                        (video_id, city, country, date, views, source)
+                                    VALUES (%s, %s, %s, %s, %s, 'simulated')
+                                    ON CONFLICT (video_id, city, date) DO UPDATE
+                                    SET views = EXCLUDED.views, source = 'simulated'
+                                    """,
+                                    (vid_id, city_name, cc, snap_day, c_views),
+                                )
 
                 print(
                     f"Seeded {spec.campaign_title}: "
