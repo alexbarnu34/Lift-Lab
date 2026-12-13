@@ -141,9 +141,8 @@ const LINES_H = 220;
 const BARS_H = 72;
 const GAP = 28;
 
-/** Real streams on a day: Spotify plus YouTube where the charts have them; a day with neither stays missing (null), never zero. */
-const realStreams = (day: CountryDailyPoint): number | null =>
-  day.spotifyStreams == null && day.youtubeViews == null ? null : (day.spotifyStreams ?? 0) + (day.youtubeViews ?? 0);
+/** Real Spotify streams on a day (matches the Spotify-only ML counterfactual line); YouTube is shown separately in the tooltip. */
+const realStreams = (day: CountryDailyPoint): number | null => day.spotifyStreams;
 const isNumber = (value: number | null): value is number => value != null;
 
 function CountryChart({ country, days, campaignStart }: { country: CountryLiftSummary; days: CountryDailyPoint[]; campaignStart: string }) {
@@ -201,7 +200,7 @@ function CountryChart({ country, days, campaignStart }: { country: CountryLiftSu
           </p>
         </div>
         <ul className="geo-legend" aria-label="Legend">
-          <li><i className="geo-key geo-key--real" />{country.source === "simulated" ? "Spotify streams" : "Spotify + YouTube (real)"}</li>
+          <li><i className="geo-key geo-key--real" />{country.source === "simulated" ? "Spotify streams" : "Spotify streams (real)"}</li>
           <li><i className="geo-key geo-key--without" />Without the campaign (ML)</li>
           <li><i className="geo-key geo-key--spike" />TikTok spike</li>
         </ul>
