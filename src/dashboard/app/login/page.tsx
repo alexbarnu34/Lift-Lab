@@ -5,6 +5,8 @@ import { useRef, useState, type FormEvent } from "react";
 
 // The seeded demo account (MVP-14). HACKATHON SHORTCUT: no sign-up; one label account from the seed.
 const DEMO_EMAIL = "demo@liftlab.test";
+// Pre-filled so the jury only presses Log in. The account holds demo campaigns only; the README lists it too.
+const DEMO_PASSWORD = "liftlab-demo";
 
 type FieldErrors = { email?: string; password?: string };
 
@@ -88,7 +90,7 @@ export default function LoginPage() {
           <div className="field">
             <label className="field__label" htmlFor="password">Password</label>
             <input
-              className="input" id="password" name="password" type="password" autoComplete="current-password"
+              className="input" id="password" name="password" type="password" autoComplete="current-password" defaultValue={DEMO_PASSWORD}
               aria-invalid={errors.password ? true : undefined} aria-describedby={errors.password ? "password-error" : undefined}
             />
             {errors.password && <p className="field__error" id="password-error">{errors.password}</p>}
@@ -97,7 +99,7 @@ export default function LoginPage() {
           <p className={status && !sending ? "form__status form__status--error" : "form__status"} role="status">{status}</p>
         </form>
         <p className="muted note">
-          Demo account: <span className="mono">{DEMO_EMAIL}</span>.
+          Demo account, already filled in: <span className="mono">{DEMO_EMAIL}</span>. Press Log in.
         </p>
       </div>
     </main>
