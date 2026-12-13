@@ -486,7 +486,7 @@ details[open] > summary .chevron { transform: rotate(180deg); }
 .target-inputs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); }
 .invite-list { display: grid; gap: var(--s-2); }
 .invite-row {
-  display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) auto; gap: var(--s-4); align-items: center;
+  display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) auto auto; gap: var(--s-4); align-items: center;
   padding: var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card);
 }
 .invite-row__url { font-family: var(--font-mono), monospace; font-size: var(--t-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--p-muted); }

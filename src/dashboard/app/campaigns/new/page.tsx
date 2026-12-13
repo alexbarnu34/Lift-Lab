@@ -81,15 +81,25 @@ function CreatedCampaign({ created, title }: { created: CreateCampaignResponse; 
           {links.length === 0 ? (
             <p className="muted">No influencers were added. You can invite them later.</p>
           ) : (
+            <>
+            {links.some((link) => !link.emailSent) && (
+              <p className="muted">Some invites were not emailed. Copy those links and send them yourself.</p>
+            )}
             <ul className="invite-list">
               {links.map((link) => (
                 <li key={link.email} className="invite-row">
                   <span className="invite-row__email">{link.email}</span>
                   <span className="invite-row__url" title={link.url}>{link.url}</span>
+                  {link.emailSent ? (
+                    <span className="pill pill--good pill--small">Emailed</span>
+                  ) : (
+                    <span className="pill pill--warn pill--small">Not emailed</span>
+                  )}
                   <CopyButton text={link.url} label={`Copy the invite link for ${link.email}`} />
                 </li>
               ))}
             </ul>
+            </>
           )}
         </section>
 

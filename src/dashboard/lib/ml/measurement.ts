@@ -1,4 +1,4 @@
-import type { AnalysisStatus, CountryDailyPoint, CountryLiftSummary, Situation, TimingResult } from "../contracts";
+import type { AnalysisStatus, CountryDailyPoint, CountryLiftSummary, DataSource, Situation, TimingResult } from "../contracts";
 import { buildChartFeatures, COUNTRY_NAMES, isAnomalyLogJump, predictDailyLogDelta, TRAINED_THROUGH } from "./gbrEvaluator";
 
 export const DAY = 86_400_000;
@@ -13,6 +13,7 @@ export interface Observation {
   date: Date;
   spotifyStreams: number | null;
   spotifyRank: number | null;
+  source?: DataSource;
   youtubeViews: number | null;
   youtubeRank: number | null;
   youtubeWindowDays: number | null;
@@ -108,7 +109,7 @@ export function measureMarket(
       youtubeViews: r.youtubeWindowDays === 1 ? r.youtubeViews : null,
       youtubeRank: r.youtubeWindowDays === 1 ? r.youtubeRank : null,
       tiktokViewsShare: null, tiktokViews: null, keywordSearches: null,
-      counterfactualStreams: null, predictedExtraStreams: null, isAnomaly, source: "kworb",
+      counterfactualStreams: null, predictedExtraStreams: null, isAnomaly, source: r.source ?? "kworb",
     };
   });
 
@@ -151,7 +152,9 @@ export function measureMarket(
       topKeywords: keywords.slice(0, 5), keywordSource: keywords.length ? "youtube_autocomplete" : null,
       spotifyExtraPerDay: extra, youtubeExtraPerDay: null, extraStreamsPerDay: extra, low, high,
       liftPercent: Number((100 * point / baseline).toFixed(1)), isConverting: low > 0,
-      anomalyDays: points.filter(p => p.isAnomaly).length, method: METHOD, source: "kworb",
+      anomalyDays: points.filter(p => p.isAnomaly).length, method: METHOD,
+      source: history.filter(r => r.spotifyStreams && r.date.getTime() >= start && market.has(r.date.getTime()))
+        .every(r => r.source === "spotify_charts") ? "spotify_charts" : "kworb",
     },
   };
 }

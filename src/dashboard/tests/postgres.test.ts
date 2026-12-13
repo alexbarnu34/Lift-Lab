@@ -32,7 +32,7 @@ test("migrations, catalog, campaign creation, refreshed evidence and owner scopi
     for (const id of ["song", "a", "b", "c", "d"]) {
       await db.song.create({ data: { id, title: id, artist: id, spotifyId: id } });
       await db.songCountryDaily.createMany({ data: Array.from({ length: 21 }, (_, i) => ({
-        songId: id, date: date(i - 14), countryCode: "RO", source: "kworb" as const,
+        songId: id, date: date(i - 14), countryCode: "RO", source: "spotify_charts" as const,
         spotifyStreams: id === "song" && i >= 14 ? 12000 : 10000,
       })) });
     }
@@ -58,6 +58,7 @@ test("migrations, catalog, campaign creation, refreshed evidence and owner scopi
     assert.equal((await db.liftEstimate.findFirstOrThrow()).observedExtraTotal, 14000);
     const geo = await getCampaignGeoLift(owner.id, id);
     assert.equal(geo.countries[0].extraStreamsPerDay, 2000);
+    assert.equal(geo.countries[0].source, "spotify_charts");
     assert.equal(geo.countries[0].tiktokViewsShare, null);
     const person = await db.influencer.create({ data: { email: "person@example.test" } });
     const video = await db.video.create({ data: {
@@ -71,6 +72,7 @@ test("migrations, catalog, campaign creation, refreshed evidence and owner scopi
       const verdict = await getLatestVerdict(owner.id, id, "final");
       assert.equal(verdict.situation, expected);
       assert.equal(verdict.conversion.extraStreamsPerDay, geo.countries[0].extraStreamsPerDay);
+      assert.equal(verdict.conversion.source, "spotify_charts");
       assert.equal(await db.verdict.count(), 1);
     }
     await db.video.update({ where: { id: video.id }, data: { postedAt: date(3) } });
