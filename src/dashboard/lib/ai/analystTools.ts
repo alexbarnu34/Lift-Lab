@@ -70,7 +70,8 @@ export const ANALYST_TOOLS = [
     description:
       "What-if check (chart campaigns only): re-runs the Romanian lift calculation with one control song left out; the analysis picks the " +
       "next best match in its place. Returns the original and the re-run lift (extra streams per day with low-high range) and the controls used. " +
-      "Use it when a control song moved a lot on its own. The stored verdict does not change.",
+      "Use it when a control song moved a lot on its own. The stored verdict does not change. If Romania has no ready estimate " +
+      "(status other than ready), the stored lift came from another country and this re-run cannot check it.",
     input_schema: {
       type: "object",
       properties: { songId: { type: "string", description: "A control song id from get_control_songs." } },

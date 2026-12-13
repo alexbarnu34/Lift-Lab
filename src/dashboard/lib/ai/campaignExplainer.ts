@@ -25,6 +25,7 @@ What the fields mean:
 - waves: posting days of the campaign's videos. timing "followed" = streams rose in the 3 days after the wave compared to the 3 days before; "came_first" = streams were already rising before the wave; "no_change" = no difference.
 - verdict: the 3 verdict boxes. socialSize = box 1, conversion = box 2 (the lift), situation + recommendation = box 3. Situations: boost (put more money behind it), stop_change (stop or change the creative), scale (repeat it bigger), cut (end it early).
 - analysisStatus: why a lift or verdict may be missing. waiting_for_charts = the chart has not covered enough campaign days yet; insufficient_history = fewer than 10 chart days before the start, so there is nothing to compare against; insufficient_controls = fewer than 3 similar songs to compare with; waiting_for_social = streams were measured but there are no TikTok views yet, so no verdict; timing_unclear = streams and posts don't line up clearly enough for a verdict; ready = verdict available.
+- Country: the verdict is measured on Romania. When Romania's chart data is not enough for an estimate, the stored lift comes from the strongest other country with a ready estimate; get_daily_streams for that country shows it.
 - timeElapsedRatio: share of the campaign time that has passed (1 = finished). An intermediate verdict is provisional.
 
 How to answer:
