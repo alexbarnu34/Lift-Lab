@@ -142,6 +142,11 @@ export interface ChatRequest {
 }
 export interface ChatResponse { threadId: string; answer: string; usedSimulatedData: boolean }
 
+// ---------- verdict assessment (Job 4: POST /api/chat/assessment) ----------
+export interface VerdictAssessmentRequest { campaignId: string; kind: VerdictKind }
+/** The analyst's own text for verdict box 3. text is null when no LLM is configured: the UI keeps the rule's sentence. */
+export interface VerdictAssessment { kind: VerdictKind; verdictComputedAt: string; text: string | null; threadId: string | null }
+
 // ---------- chat history (Job 4: GET /api/chat/threads?campaignId=…, GET /api/chat/threads/[threadId]) ----------
 export interface ChatThreadSummary { id: string; title: string; createdAt: string; messageCount: number }
 export interface ChatMessageView {
@@ -161,6 +166,8 @@ export interface CampaignSummaryForAI {
   verdict: VerdictView | null;
   influencers: { joined: number; invited: number; videos: number };
   sources: DataSource[];
+  /** Why a lift or verdict may be missing (live chart campaigns only). */
+  analysisStatus?: AnalysisStatus;
   countryGeoLift?: CountryLiftSummary[];
 }
 

@@ -48,6 +48,7 @@ export function toCampaignSummary(dashboard: CampaignDashboard, verdict: Verdict
       invited: dashboard.influencers.length - joined,
       videos: dashboard.influencers.reduce((total, row) => total + row.videos.length, 0),
     },
+    ...(dashboard.analysisStatus ? { analysisStatus: dashboard.analysisStatus } : {}),
     sources: uniqueSources([...dashboard.targets.map((target) => target.current.source), ...(lift ? [lift.source] : [])]),
   };
 }
