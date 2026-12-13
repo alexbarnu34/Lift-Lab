@@ -81,23 +81,23 @@ SPECS: tuple[RealDemoCampaignSpec, ...] = (
         use_chartex_for_spotify=False,  # Already has 609 real Spotify Top 200 rows across all 11 countries!
     ),
     RealDemoCampaignSpec(
-        key="ashe_stop_the_wedding",
-        campaign_title="Ashe – Stop The Wedding! (11-country TikTok breakout)",
-        song_title="Stop The Wedding!",
-        artist="Ashe",
-        spotify_id="7MOO89Qv9AV7VZkt5mcqA8",
+        key="season25_shottas",
+        campaign_title="Season 25 – Shotta's. (10-country TikTok viral wave)",
+        song_title="Shotta's.",
+        artist="Season 25",
+        spotify_id="1ApUYfDejOBvrTnar2Wyf3",
         start=date(2026, 12, 1),
         duration_days=10,
-        views_goal=900_000,
-        sound_creates_goal=80_000,
-        extra_streams_goal=120_000,
+        views_goal=800_000,
+        sound_creates_goal=150_000,
+        extra_streams_goal=20_000,
         creators=(
             ("emma.edits", "emma@creators.gb", 0, 240_000, True),
             ("luca.cuts", "luca@creators.it", 1, 165_000, True),
             ("lena.sound", "lena@creators.de", 2, 190_000, True),
             ("alex.ro.vibes", "alex@creators.ro", 3, 135_000, True),
         ),
-        use_chartex_for_spotify=False,  # Has 275 real Spotify Top 200 rows across ALL 11 countries!
+        use_chartex_for_spotify=False,  # Charting across 10/11 countries including RO (+11.4% real RO lift)!
     ),
     RealDemoCampaignSpec(
         key="irina_rimes_sa_nu_uiti",
@@ -388,18 +388,15 @@ def seed_real_demo_campaigns() -> None:
                             ),
                         )
                         cum_views = 0
+                        snap_batch = []
+                        city_batch = []
                         for offset, mult in enumerate(LAUNCH_CURVE):
                             snap_day = post_day + timedelta(days=offset)
                             if snap_day > spec.start + timedelta(days=spec.duration_days):
                                 break
                             day_views = int(round(base_views * mult))
                             cum_views += day_views
-                            cur.execute(
-                                """
-                                INSERT INTO video_snapshot
-                                    (id, video_id, captured_at, views, likes, comments, shares, source)
-                                VALUES (%s, %s, %s, %s, %s, %s, %s, 'simulated')
-                                """,
+                            snap_batch.append(
                                 (
                                     stable_id(f"snap:{vid_id}:{snap_day.isoformat()}"),
                                     vid_id,
@@ -408,20 +405,30 @@ def seed_real_demo_campaigns() -> None:
                                     int(cum_views * 0.085),
                                     int(cum_views * 0.004),
                                     int(cum_views * 0.015),
-                                ),
+                                )
                             )
                             for city_name, cc, share in COUNTRY_SHARES:
-                                c_views = max(1, int(round(day_views * share)))
-                                cur.execute(
-                                    """
-                                    INSERT INTO video_city_daily_view
-                                        (video_id, city, country, date, views, source)
-                                    VALUES (%s, %s, %s, %s, %s, 'simulated')
-                                    ON CONFLICT (video_id, city, date) DO UPDATE
-                                    SET views = EXCLUDED.views, source = 'simulated'
-                                    """,
-                                    (vid_id, city_name, cc, snap_day, c_views),
+                                city_batch.append(
+                                    (vid_id, city_name, cc, snap_day, max(1, int(round(day_views * share))))
                                 )
+                        cur.executemany(
+                            """
+                            INSERT INTO video_snapshot
+                                (id, video_id, captured_at, views, likes, comments, shares, source)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, 'simulated')
+                            """,
+                            snap_batch,
+                        )
+                        cur.executemany(
+                            """
+                            INSERT INTO video_city_daily_view
+                                (video_id, city, country, date, views, source)
+                            VALUES (%s, %s, %s, %s, %s, 'simulated')
+                            ON CONFLICT (video_id, city, date) DO UPDATE
+                            SET views = EXCLUDED.views, source = 'simulated'
+                            """,
+                            city_batch,
+                        )
 
                 print(
                     f"Seeded {spec.campaign_title}: "
@@ -429,7 +436,7 @@ def seed_real_demo_campaigns() -> None:
                 )
 
         conn.commit()
-    print("Done! All 3 real-data campaigns are live in Neon.")
+    print("Done! All 4 real-data campaigns are live in Neon.")
 
 
 if __name__ == "__main__":
