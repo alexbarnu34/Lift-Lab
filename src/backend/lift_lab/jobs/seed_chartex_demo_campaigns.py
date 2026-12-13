@@ -229,34 +229,22 @@ def seed_real_demo_campaigns() -> None:
                             """
                             INSERT INTO song_country_daily
                                 (song_id, country_code, date, spotify_streams, youtube_views, youtube_window_days, source)
-                            VALUES (%s, 'RO', %s, %s, %s, %s, 'chartex')
+                            VALUES (%s, 'RO', %s, %s, NULL, NULL, 'chartex')
                             ON CONFLICT (song_id, country_code, date) DO UPDATE
                             SET spotify_streams = EXCLUDED.spotify_streams,
-                                youtube_views = COALESCE(EXCLUDED.youtube_views, song_country_daily.youtube_views),
-                                youtube_window_days = COALESCE(EXCLUDED.youtube_window_days, song_country_daily.youtube_window_days),
+                                youtube_views = NULL,
+                                youtube_window_days = NULL,
                                 source = 'chartex'
                             """,
                             (
                                 song_id,
                                 m.day,
                                 m.spotify_streams,
-                                m.youtube_views if (m.youtube_views and m.youtube_views > 0) else None,
-                                1 if (m.youtube_views and m.youtube_views > 0) else None,
                             ),
                         )
                         sp_count += 1
-                        if m.youtube_views and m.youtube_views > 0:
-                            yt_count += 1
                     elif m.youtube_views is not None and m.youtube_views > 0:
-                        # Enrich existing Kaggle Spotify rows in RO with real Chartex YouTube daily views.
-                        cur.execute(
-                            """
-                            UPDATE song_country_daily
-                            SET youtube_views = %s, youtube_window_days = 1
-                            WHERE song_id = %s AND country_code = 'RO' AND date = %s
-                            """,
-                            (m.youtube_views, song_id, m.day),
-                        )
+                        # Chartex youtube-views is global (worldwide), never attach it to a single country (RO).
                         yt_count += 1
 
                 # 4. Fetch real YouTube Autocomplete search keywords for RO.
